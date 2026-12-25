@@ -14,6 +14,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
       - name: Install Linux graphics dependencies
         if: runner.os == 'Linux' && matrix.sandbox == 'ON'
         run: |
@@ -41,3 +44,16 @@ jobs:
         run: cmake --build build-san --parallel
       - name: Test
         run: ASAN_OPTIONS=detect_leaks=1 ctest --test-dir build-san --output-on-failure
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Configure static
+        run: cmake -S . -B build-static -DCMAKE_BUILD_TYPE=Release -DTINYPHYSICS_BUILD_SANDBOX=OFF -DTINYPHYSICS_BUILD_SHARED=OFF -DTINYPHYSICS_BUILD_TESTS=ON
+      - name: Build static
+        run: cmake --build build-static --parallel
+      - name: Test static
+        run: ctest --test-dir build-static --output-on-failure

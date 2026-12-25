@@ -1,7 +1,11 @@
 #include "tinyphysics/physics.hpp"
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstdint>
+#include <fstream>
+#include <sstream>
+#include <string>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -48,6 +52,7 @@ public:
  virtual ~IBroadPhase()=default;
  virtual void rebuild(const std::vector<Body>&bodies)=0;
  virtual std::vector<std::pair<std::size_t,std::size_t>> candidates()const=0;
+ virtual std::size_t cellCount()const=0;
 };
 class SpatialHashBroadPhase:public IBroadPhase{
  static constexpr float cellSize_=2.f;
@@ -61,6 +66,7 @@ class SpatialHashBroadPhase:public IBroadPhase{
   return static_cast<std::int64_t>(std::clamp(index,-9000000000000000.0,9000000000000000.0));
  }
 public:
+ std::size_t cellCount()const override{return cells_.size();}
  void rebuild(const std::vector<Body>&bodies)override{
   cells_.clear();largeBodies_.clear();candidates_.clear();
   std::unordered_set<std::pair<std::size_t,std::size_t>,PairHash>pairs;
@@ -72,8 +78,8 @@ public:
     std::abs(std::sin(b.angle))*b.halfSize.x+std::abs(std::cos(b.angle))*b.halfSize.y;
    if(!std::isfinite(b.position.x)||!std::isfinite(b.position.y)||
       !std::isfinite(halfX)||!std::isfinite(halfY)||halfX<=0||halfY<=0)continue;
-   float minX=b.position.x-halfX,maxX=b.position.x+halfX;
-   float minY=b.position.y-halfY,maxY=b.position.y+halfY;
+   float minX=std::min(b.position.x,b.previousPosition.x)-halfX,maxX=std::max(b.position.x,b.previousPosition.x)+halfX;
+   float minY=std::min(b.position.y,b.previousPosition.y)-halfY,maxY=std::max(b.position.y,b.previousPosition.y)+halfY;
    if(!std::isfinite(minX)||!std::isfinite(maxX)||!std::isfinite(minY)||!std::isfinite(maxY))continue;
    std::int64_t minCx=cellIndex(minX),maxCx=cellIndex(maxX);
    std::int64_t minCy=cellIndex(minY),maxCy=cellIndex(maxY);
@@ -102,12 +108,99 @@ public:
  std::vector<std::pair<std::size_t,std::size_t>>candidates()const override{return candidates_;}
 };
 struct Manifold{Vec2 n{};float depth{};Vec2 contact{};bool hit{};};
+float jsonNumber(const std::string&object,const char*key,float fallback=0){
+ std::string needle="\"";needle+=key;needle+="\"";
+ std::size_t pos=object.find(needle);
+ if(pos==std::string::npos)return fallback;
+ pos=object.find(':',pos);
+ if(pos==std::string::npos)return fallback;
+ char*end=nullptr;
+ float value=std::strtof(object.c_str()+pos+1,&end);
+ return end!=object.c_str()+pos+1&&std::isfinite(value)?value:fallback;
+}
+bool jsonBool(const std::string&object,const char*key,bool fallback=false){
+ std::string needle="\"";needle+=key;needle+="\"";
+ std::size_t pos=object.find(needle);
+ if(pos==std::string::npos)return fallback;
+ pos=object.find(':',pos);
+ if(pos==std::string::npos)return fallback;
+ std::size_t value=object.find_first_not_of(" \t\r\n",pos+1);
+ if(value==std::string::npos)return fallback;
+ if(object.compare(value,4,"true")==0)return true;
+ if(object.compare(value,5,"false")==0)return false;
+ return fallback;
+}
+std::string jsonObject(const std::string&text,const char*key){
+ std::string needle="\"";needle+=key;needle+="\"";
+ std::size_t pos=text.find(needle);
+ if(pos==std::string::npos)return {};
+ pos=text.find('{',pos);
+ if(pos==std::string::npos)return {};
+ int depth=0;
+ for(std::size_t i=pos;i<text.size();++i){
+  if(text[i]=='{')++depth;
+  if(text[i]=='}'&&--depth==0)return text.substr(pos,i-pos+1);
+ }
+ return {};
+}
+std::string jsonArray(const std::string&text,const char*key){
+ std::string needle="\"";needle+=key;needle+="\"";
+ std::size_t pos=text.find(needle);
+ if(pos==std::string::npos)return {};
+ pos=text.find('[',pos);
+ if(pos==std::string::npos)return {};
+ int depth=0;
+ for(std::size_t i=pos;i<text.size();++i){
+  if(text[i]=='[')++depth;
+  if(text[i]==']'&&--depth==0)return text.substr(pos,i-pos+1);
+ }
+ return {};
+}
+std::vector<std::string>jsonObjects(const std::string&array){
+ std::vector<std::string>objects;
+ int depth=0;
+ std::size_t start=std::string::npos;
+ for(std::size_t i=0;i<array.size();++i){
+  if(array[i]=='{'){
+   if(depth++==0)start=i;
+  }else if(array[i]=='}'){
+   if(--depth==0&&start!=std::string::npos){
+    objects.push_back(array.substr(start,i-start+1));
+    start=std::string::npos;
+   }
+  }
+ }
+ return objects;
+}
 Manifold collision(const Body&a,const Body&b){
  if(a.shape==Shape::Circle&&b.shape==Shape::Circle){
   if(!std::isfinite(a.radius)||!std::isfinite(b.radius)||a.radius<=0||b.radius<=0)return{};
   Vec2 d=b.position-a.position;
   if(!std::isfinite(d.x)||!std::isfinite(d.y))return{};
   float r=a.radius+b.radius,d2=dot(d,d);
+  if(d2>r*r){
+   Vec2 rel0=a.previousPosition-b.previousPosition;
+   Vec2 rel1=a.position-b.position;
+   Vec2 rel=rel1-rel0;
+   float aa=dot(rel,rel);
+   if(aa>1e-12f){
+    float bb=2.f*dot(rel0,rel);
+    float cc=dot(rel0,rel0)-r*r;
+    float disc=bb*bb-4.f*aa*cc;
+    if(disc>=0){
+     float root=std::sqrt(std::max(disc,0.f));
+     float t=(-bb-root)/(2.f*aa);
+     if(t>=0&&t<=1){
+      Vec2 impactA=a.previousPosition+(a.position-a.previousPosition)*t;
+      Vec2 n=b.position-a.position;
+      float nl=len(n);
+      if(nl<=1e-7f)n={1,0};else n=n*(1.f/nl);
+      Vec2 contact=impactA+n*a.radius;
+      return{n,0,contact,true};
+     }
+    }
+   }
+  }
   if(d2>r*r)return{};
   if(d2<=1e-12f)return{{1,0},r,(a.position+b.position)*(0.5f),true};
   float dist=std::sqrt(d2);
@@ -244,8 +337,102 @@ void World::setAngle(std::uint32_t id,float angle){
  if(!std::isfinite(angle))return;
  if(auto*b=getBody(id);b){b->isSleeping=false;b->sleepTimer=0;b->angle=angle;}
 }
+void World::setMaterial(std::uint32_t id,float restitution,float friction){
+ if(auto*b=getBody(id);b){
+  b->restitution=std::clamp(finiteOr(restitution,0.f),0.f,1.f);
+  b->friction=std::max(finiteOr(friction,0.f),0.f);
+ }
+}
+void World::setMass(std::uint32_t id,float mass,bool isStatic){
+ if(auto*b=getBody(id);b){
+  b->mass=std::max(finiteOr(mass,.001f),.001f);
+  b->isStatic=isStatic;
+  b->invMass=isStatic?0:1/b->mass;
+  b->isSleeping=false;b->sleepTimer=0;
+  b->momentOfInertia=b->shape==Shape::Circle?
+   (isStatic?0:.5f*b->mass*b->radius*b->radius):
+   (isStatic?0:(b->mass/3.f)*(b->halfSize.x*b->halfSize.x+b->halfSize.y*b->halfSize.y));
+  b->invInertia=isStatic||b->momentOfInertia<=0?0:1/b->momentOfInertia;
+ }
+}
+void World::setCollisionFilter(std::uint32_t id,std::uint32_t collisionGroup,std::uint32_t collisionMask){
+ if(auto*b=getBody(id);b){b->collisionGroup=collisionGroup;b->collisionMask=collisionMask;b->isSleeping=false;b->sleepTimer=0;}
+}
+void World::setSolverIterations(int iterations){
+ config_.solverIterations=std::max(1,iterations);
+}
 void World::setFixedTimestep(float dt){
  if(std::isfinite(dt)&&dt>=1e-4f)config_.fixedTimestep=dt;
+}
+bool World::saveScene(const char*path)const{
+ if(!path||!*path)return false;
+ std::ofstream file(path,std::ios::out|std::ios::trunc);
+ if(!file)return false;
+ file<<"{\n"
+     <<"  \"format\":1,\n"
+     <<"  \"gravity\":{\"x\":"<<config_.gravity.x<<",\"y\":"<<config_.gravity.y<<"},\n"
+     <<"  \"solverIterations\":"<<config_.solverIterations<<",\n"
+     <<"  \"fixedTimestep\":"<<config_.fixedTimestep<<",\n"
+     <<"  \"bodies\":[\n";
+ for(std::size_t i=0;i<bodies_.size();++i){
+  const Body&b=bodies_[i];
+  file<<"    {\"shape\":"<<(b.shape==Shape::Circle?0:1)
+      <<",\"position\":{\"x\":"<<b.position.x<<",\"y\":"<<b.position.y<<"}"
+      <<",\"velocity\":{\"x\":"<<b.velocity.x<<",\"y\":"<<b.velocity.y<<"}"
+      <<",\"radius\":"<<b.radius
+      <<",\"halfSize\":{\"x\":"<<b.halfSize.x<<",\"y\":"<<b.halfSize.y<<"}"
+      <<",\"mass\":"<<b.mass<<",\"restitution\":"<<b.restitution
+      <<",\"friction\":"<<b.friction<<",\"angle\":"<<b.angle
+      <<",\"angularVelocity\":"<<b.angularVelocity
+      <<",\"isStatic\":"<<(b.isStatic?"true":"false")
+      <<",\"isSleeping\":"<<(b.isSleeping?"true":"false")
+      <<",\"collisionGroup\":"<<b.collisionGroup
+      <<",\"collisionMask\":"<<b.collisionMask<<"}"
+      <<(i+1==bodies_.size()?"\n":",\n");
+ }
+ file<<"  ]\n}\n";
+ return static_cast<bool>(file);
+}
+bool World::loadScene(const char*path){
+ if(!path||!*path)return false;
+ std::ifstream file(path);
+ if(!file)return false;
+ std::string text((std::istreambuf_iterator<char>(file)),std::istreambuf_iterator<char>());
+ if(text.empty()||jsonNumber(text,"format",-1)!=1)return false;
+ std::string gravityObject=jsonObject(text,"gravity");
+ if(!gravityObject.empty())config_.gravity={
+  finiteOr(jsonNumber(gravityObject,"x",config_.gravity.x),0),
+  finiteOr(jsonNumber(gravityObject,"y",config_.gravity.y),0)};
+ config_.solverIterations=std::max(1,static_cast<int>(jsonNumber(text,"solverIterations",static_cast<float>(config_.solverIterations))));
+ setFixedTimestep(jsonNumber(text,"fixedTimestep",config_.fixedTimestep));
+ std::string array=jsonArray(text,"bodies");
+ if(array.empty())return false;
+ clear();
+ for(const std::string&object:jsonObjects(array)){
+  std::string position=jsonObject(object,"position");
+  std::string velocity=jsonObject(object,"velocity");
+  std::string half=jsonObject(object,"halfSize");
+  Vec2 p={jsonNumber(position,"x"),jsonNumber(position,"y")};
+  bool isStatic=jsonBool(object,"isStatic");
+  std::uint32_t id;
+  if(jsonNumber(object,"shape",0)==0){
+   id=createCircle(p,jsonNumber(object,"radius",.5f),jsonNumber(object,"mass",1),isStatic);
+  }else{
+   id=createBox(p,{jsonNumber(half,"x",.5f),jsonNumber(half,"y",.5f)},jsonNumber(object,"mass",1),isStatic);
+  }
+  Body*b=getBody(id);
+  if(!b)continue;
+  b->velocity={finiteOr(jsonNumber(velocity,"x",0),0),finiteOr(jsonNumber(velocity,"y",0),0)};
+  b->restitution=std::clamp(jsonNumber(object,"restitution",.15f),0.f,1.f);
+  b->friction=std::max(jsonNumber(object,"friction",.5f),0.f);
+  b->angle=jsonNumber(object,"angle",0);
+  b->angularVelocity=jsonNumber(object,"angularVelocity",0);
+  b->collisionGroup=static_cast<std::uint32_t>(std::max(0.f,jsonNumber(object,"collisionGroup",1)));
+  b->collisionMask=static_cast<std::uint32_t>(std::max(0.f,jsonNumber(object,"collisionMask",static_cast<float>(UINT32_MAX))));
+  b->isSleeping=jsonBool(object,"isSleeping");
+ }
+ accumulator_=0;
+ return true;
 }
 void World::wake(std::uint32_t id){
  if(auto*b=getBody(id);b){b->isSleeping=false;b->sleepTimer=0;}
@@ -266,6 +453,7 @@ void World::step(float dt){
  if(dt<=0||!std::isfinite(dt))return;
  contacts_.clear();
  for(auto&b:bodies_){
+  b.previousPosition=b.position;
   b.position=finiteOr(b.position,{0,0});
   b.velocity=finiteOr(b.velocity,{0,0});
   b.force=finiteOr(b.force,{0,0});
@@ -298,6 +486,8 @@ void World::step(float dt){
  }
  SpatialHashBroadPhase broadPhase;
  broadPhase.rebuild(bodies_);
+ broadPhaseCandidateCount_=broadPhase.candidates().size();
+ broadPhaseCellCount_=broadPhase.cellCount();
  for(int k=0;k<std::max(1,config_.solverIterations);++k)
   for(const auto&pair:broadPhase.candidates()){
     auto&a=bodies_[pair.first];auto&b=bodies_[pair.second];
@@ -317,5 +507,5 @@ void World::step(float dt){
   if(b.sleepTimer>=.75f){b.isSleeping=true;b.sleepTimer=0;b.velocity={};b.angularVelocity=0;}
  }
 }
-void World::clear(){bodies_.clear();nextId_=1;}
+void World::clear(){bodies_.clear();nextId_=1;accumulator_=0;broadPhaseCandidateCount_=0;broadPhaseCellCount_=0;contacts_.clear();}
 }

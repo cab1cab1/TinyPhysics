@@ -1,0 +1,10 @@
+{
+  "format":1,
+  "gravity":{"x":0,"y":-9.81},
+  "solverIterations":16,
+  "fixedTimestep":0.008333333,
+  "bodies":[
+    {"shape":1,"position":{"x":0,"y":-2},"velocity":{"x":0,"y":0},"radius":0.5,"halfSize":{"x":4,"y":0.5},"mass":1,"restitution":0.1,"friction":0.8,"angle":0,"angularVelocity":0,"isStatic":true,"isSleeping":false,"collisionGroup":1,"collisionMask":4294967295},
+    {"shape":1,"position":{"x":0,"y":0},"velocity":{"x":0,"y":0},"radius":0.5,"halfSize":{"x":1,"y":0.5},"mass":1,"restitution":0.1,"friction":0.8,"angle":0.785398,"angularVelocity":0.8,"isStatic":false,"isSleeping":false,"collisionGroup":1,"collisionMask":4294967295}
+  ]
+}

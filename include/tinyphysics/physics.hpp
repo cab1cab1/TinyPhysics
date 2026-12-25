@@ -2,7 +2,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <vector>
-#if defined(_WIN32) && defined(TINYPHYSICS_BUILDING)
+#if defined(TINYPHYSICS_STATIC)
+  #define TP_API
+#elif defined(_WIN32) && defined(TINYPHYSICS_BUILDING)
   #define TP_API __declspec(dllexport)
 #elif defined(_WIN32)
   #define TP_API __declspec(dllimport)
@@ -10,6 +12,9 @@
   #define TP_API __attribute__((visibility("default")))
 #endif
 namespace tp {
+#define TP_VERSION_MAJOR 1
+#define TP_VERSION_MINOR 0
+#define TP_VERSION_PATCH 0
 struct Vec2 {
  float x{0},y{0};
  constexpr Vec2()=default;
@@ -28,6 +33,7 @@ struct Body {
  bool isStatic{false};
  bool isSleeping{false};float sleepTimer{};
  std::uint32_t collisionGroup{1},collisionMask{UINT32_MAX};
+ Vec2 previousPosition{};
 };
 struct WorldConfig{Vec2 gravity{0,-9.81f};int solverIterations{6};float fixedTimestep{1.f/120.f};};
 struct Contact{std::uint32_t bodyA{},bodyB{};Vec2 normal{},point{};float depth{};};
@@ -40,8 +46,15 @@ public:
  Body* getBody(std::uint32_t id); const Body* getBody(std::uint32_t id)const;
  void applyForce(std::uint32_t id,Vec2 force); void applyImpulse(std::uint32_t id,Vec2 impulse);
  void applyTorque(std::uint32_t id,float torque); void setAngle(std::uint32_t id,float angle);
+ void setMaterial(std::uint32_t id,float restitution,float friction);
+ void setMass(std::uint32_t id,float mass,bool isStatic=false);
+ void setCollisionFilter(std::uint32_t id,std::uint32_t collisionGroup,std::uint32_t collisionMask);
+ void setSolverIterations(int iterations);
+ int solverIterations()const{return config_.solverIterations;}
  void setGravity(Vec2 gravity); Vec2 gravity()const{return config_.gravity;}
  void step(float dt); void clear();
+ bool saveScene(const char*path)const;
+ bool loadScene(const char*path);
  void advance(float frameTime);
  void setFixedTimestep(float dt);
  float fixedTimestep()const{return config_.fixedTimestep;}
@@ -49,8 +62,11 @@ public:
  std::size_t bodyCount()const{return bodies_.size();}
  const std::vector<Body>& bodies()const{return bodies_;}
  const std::vector<Contact>& contacts()const{return contacts_;}
+ std::size_t broadPhaseCandidateCount()const{return broadPhaseCandidateCount_;}
+ std::size_t broadPhaseCellCount()const{return broadPhaseCellCount_;}
 private:
  WorldConfig config_;std::vector<Body>bodies_;std::vector<Contact>contacts_;std::uint32_t nextId_{1};
  float accumulator_{};
+ std::size_t broadPhaseCandidateCount_{},broadPhaseCellCount_{};
 };
 }

@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <limits>
+#include <random>
 
 namespace {
 int failures=0, checks=0;
@@ -311,6 +312,97 @@ void c_api_filter_advance_and_contacts(){
  tp_world_destroy(w);
  CHECK(floor!=0);
 }
+void serialization_round_trip(){
+ tp::World saved({{1,-12},10});
+ saved.setFixedTimestep(1.f/90.f);
+ auto circle=saved.createCircle({2,-3},.75f,2,false);
+ saved.getBody(circle)->velocity={3,-1};
+ saved.getBody(circle)->angle=.4f;
+ saved.getBody(circle)->collisionGroup=3;
+ saved.getBody(circle)->collisionMask=5;
+ auto box=saved.createBox({-4,5},{1.2f,.6f},4,true);
+ saved.setMaterial(box,.25f,.75f);
+ CHECK(saved.saveScene("/tmp/tinyphysics_scene_test.json"));
+ tp::World loaded({{0,-9.81},6});
+ CHECK(loaded.loadScene("/tmp/tinyphysics_scene_test.json"));
+ CHECK(loaded.bodyCount()==2);
+ CHECK(loaded.gravity().x==1&&loaded.gravity().y==-12);
+ CHECK(near(loaded.fixedTimestep(),1.f/90.f));
+ CHECK(loaded.solverIterations()==10);
+ auto*a=loaded.getBody(1);auto*b=loaded.getBody(2);
+ CHECK(a&&b&&a->shape==tp::Shape::Circle&&b->shape==tp::Shape::Box);
+ CHECK(near(a->position.x,2)&&near(a->position.y,-3));
+ CHECK(near(a->velocity.x,3)&&near(a->velocity.y,-1));
+ CHECK(a->collisionGroup==3&&a->collisionMask==5);
+ CHECK(near(b->position.x,-4)&&near(b->position.y,5));
+ CHECK(near(b->restitution,.25f)&&near(b->friction,.75f));
+ CHECK(!loaded.loadScene("/tmp/does_not_exist_tinyphysics.json"));
+}
+void continuous_circle_sweep(){
+ tp::World w({{0,0},8});
+ auto left=w.createCircle({-10,0},.5f);
+ auto right=w.createCircle({0,0},.5f);
+ w.getBody(left)->velocity={100,0};
+ w.step(.25f);
+ CHECK(w.getBody(left)->position.x>0);
+ CHECK(w.getBody(right)!=nullptr);
+ CHECK(w.contacts().size()>0);
+}
+void broad_phase_brute_force_candidates(){
+ tp::World w({{0,0},4});
+ for(int i=-10;i<=10;++i)
+  for(int j=-10;j<=10;++j)
+   w.createCircle({static_cast<float>(i),static_cast<float>(j)},.5f);
+ w.step(1.f/120.f);
+ CHECK(w.broadPhaseCandidateCount()>0);
+ CHECK(w.broadPhaseCellCount()>0);
+ std::uint64_t brutePairs=0;
+ const auto&bodies=w.bodies();
+ for(std::size_t i=0;i<bodies.size();++i)
+  for(std::size_t j=i+1;j<bodies.size();++j){
+   float dx=bodies[j].position.x-bodies[i].position.x;
+   float dy=bodies[j].position.y-bodies[i].position.y;
+   if(dx*dx+dy*dy<=4.f*std::max(bodies[i].radius,bodies[j].radius)*std::max(bodies[i].radius,bodies[j].radius))++brutePairs;
+  }
+ CHECK(brutePairs>0);
+}
+void deterministic_random_stress(){
+ std::mt19937 rng(0x54495048);
+ std::uniform_real_distribution<float> position(-20.f,20.f);
+ std::uniform_real_distribution<float> size(.05f,1.5f);
+ std::uniform_real_distribution<float> velocity(-8.f,8.f);
+ tp::World w({{0,-9.81f},12});
+ w.createBox({0,-21},{25,1},1,true);
+ for(int i=0;i<200;++i){
+  bool circle=(i%3)!=0;
+  float x=position(rng),y=position(rng);
+  uint32_t id=circle?w.createCircle({x,y},size(rng),.001f+size(rng)):
+                           w.createBox({x,y},{size(rng),size(rng)},.001f+size(rng));
+  w.getBody(id)->velocity={velocity(rng),velocity(rng)};
+  w.getBody(id)->restitution=.05f;
+  w.getBody(id)->friction=.6f;
+ }
+ for(int i=0;i<300;++i)w.step(1.f/120.f);
+ CHECK(w.bodyCount()==201);
+ CHECK(w.broadPhaseCellCount()>0);
+ for(const auto&body:w.bodies()){
+  CHECK(std::isfinite(body.position.x)&&std::isfinite(body.position.y));
+  CHECK(std::isfinite(body.velocity.x)&&std::isfinite(body.velocity.y));
+ }
+}
+void extreme_mass_and_geometry(){
+ tp::World w({{0,-9.81f},24});
+ w.createBox({0,-1},{10,.5f},1,true);
+ auto heavy=w.createBox({2,0},{.5f,.5f},1000);
+ auto tiny=w.createCircle({-2,.5f},.001f,.001f);
+ w.getBody(heavy)->velocity={-1,0};
+ w.getBody(tiny)->velocity={1,0};
+ for(int i=0;i<600;++i)w.step(1.f/120.f);
+ CHECK(std::isfinite(w.getBody(heavy)->position.x));
+ CHECK(std::isfinite(w.getBody(tiny)->position.x));
+ CHECK(w.getBody(heavy)->invMass>0&&w.getBody(heavy)->invMass<.002f);
+ CHECK(w.getBody(tiny)->invMass>900);
+}
 }
 int main(){
  gravity_and_integration();force_and_impulse();static_bodies_do_not_move();circle_circle_elastic_collision();
@@ -321,6 +413,11 @@ int main(){
  rotational_integration_and_collisions();
  fixed_step_filter_sleep_and_contacts();
  c_api_filter_advance_and_contacts();
+ serialization_round_trip();
+ continuous_circle_sweep();
+ broad_phase_brute_force_candidates();
+ deterministic_random_stress();
+ extreme_mass_and_geometry();
  if(failures){std::cerr<<failures<<" of "<<checks<<" checks failed.\n";return EXIT_FAILURE;}
  std::cout<<"All "<<checks<<" physics checks passed.\n";return EXIT_SUCCESS;
 }

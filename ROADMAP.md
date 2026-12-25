@@ -24,28 +24,28 @@
 - Sandbox body selection, deletion, stress spawning, inspector, boundary, and contact-normal controls
 - Reproducible broad-phase benchmark and Debug/Release/sanitizer CI coverage
 - Fixed-timestep, filter, sleep, contact, C ABI, and C# API exposure
+- Versioned JSON scene save/load and example scenes
+- CMake install/export package and downstream consumer example
+- C and C# integration coverage
+- Sandbox body editing, scene controls, diagnostics, and rotated rendering
+- Debug, Release, static, shared, sanitizer, and sandbox CI coverage
 
 ## Current work
-- Final verification of the committed implementation and CI matrix
+- Final v1.0.0 verification and release asset preparation
 
 ## Remaining work
 
 
 ### Phase Five — Performance
-- Add allocation and cache-locality profiling
-- Optimize candidate storage and repeated solver allocation
-- Measure larger body-count scenes on recorded hardware
+- Record stable benchmark hardware for final release notes
+- Profile repeated solver allocations and cache locality
 
 ### Phase Six — Sandbox
-- Body selection, deletion, and inspection
-- Pausing, stepping, gravity and solver controls
-- Contact normal and boundary visualization
-- Stress scenes and scene save/load
+- No critical remaining work identified; scene and demonstration scene expansion may continue
 
 ### Phase Seven — Testing and CI
-- Add sanitizer configurations
-- Expand debug/release and sandbox matrix coverage
-- Add C API and C# binding tests
+- Randomized collision and broad-phase differential tests
+- Additional long-duration and large-mass stress tests
 
 ## Known bugs
 
@@ -53,13 +53,13 @@
 
 ## Test coverage gaps
 
-- C and C# API behavior
-- C and C# API behavior (basic native coverage; bindings need an external-language test harness)
+- Randomized C API validation
 - Very high-speed tunneling thresholds
 - Large random generated collision configurations
-- Sanitizer and optimized-build runs in the local environment
+- Full-platform hardware and Windows runtime validation remains CI/release dependent
 
 ## Architectural limitations
 
 - Physics uses float state and a semi-implicit Euler integration step.
-- No continuous collision detection or scene serialization.
+- Box-box and circle-box continuous collision detection is not implemented; circle-circle swept detection is available.
+- Scene serialization is versioned JSON with a deliberately small body/world schema.

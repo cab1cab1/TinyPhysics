@@ -1,10 +1,18 @@
 using System.Runtime.InteropServices;
 namespace TinyPhysics;
 [StructLayout(LayoutKind.Sequential)] public struct Vec2{public float X,Y;}
-[StructLayout(LayoutKind.Sequential)] public struct BodyState{public uint Id;public Vec2 Position,Velocity;public int IsStatic;public float Angle,AngularVelocity;public int IsSleeping;public uint CollisionGroup,CollisionMask;}
+[StructLayout(LayoutKind.Sequential)] public struct BodyState{public uint Id;public Vec2 Position,Velocity;public int IsStatic;public float Angle,AngularVelocity;public int IsSleeping;public uint CollisionGroup,CollisionMask;public int Shape;public float Radius,Mass,Restitution,Friction;}
 [StructLayout(LayoutKind.Sequential)] public struct ContactState{public uint BodyA,BodyB;public Vec2 Normal,Point;public float Depth;}
 public sealed class PhysicsWorld:IDisposable{
  const string Native="tinyphysics";IntPtr handle;
+ static PhysicsWorld(){
+  NativeLibrary.SetDllImportResolver(typeof(PhysicsWorld).Assembly,(libraryName,assembly,searchPath)=>{
+   if(libraryName!="tinyphysics")return IntPtr.Zero;
+   var overridePath=Environment.GetEnvironmentVariable("TINYPHYSICS_NATIVE_PATH");
+   if(!string.IsNullOrEmpty(overridePath))return NativeLibrary.Load(overridePath,assembly,searchPath);
+   return IntPtr.Zero;
+  });
+ }
  [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern IntPtr tp_world_create(float gx,float gy);
  [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern void tp_world_destroy(IntPtr w);
  [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern void tp_world_set_gravity(IntPtr w,float gx,float gy);
@@ -22,6 +30,16 @@ public sealed class PhysicsWorld:IDisposable{
  [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern int tp_world_get_body(IntPtr w,uint i,out BodyState state);
  [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern uint tp_world_contact_count(IntPtr w);
  [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern int tp_world_get_contact(IntPtr w,uint i,out ContactState state);
+ [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern int tp_world_destroy_body(IntPtr w,uint id);
+ [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern void tp_world_apply_force(IntPtr w,uint id,float fx,float fy);
+ [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern void tp_world_apply_impulse(IntPtr w,uint id,float ix,float iy);
+ [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern void tp_world_set_material(IntPtr w,uint id,float restitution,float friction);
+ [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern void tp_world_set_mass(IntPtr w,uint id,float mass,int isStatic);
+ [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern void tp_world_set_solver_iterations(IntPtr w,int iterations);
+ [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern int tp_world_save_scene(IntPtr w,string path);
+ [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern int tp_world_load_scene(IntPtr w,string path);
+ [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern uint tp_world_broad_phase_candidate_count(IntPtr w);
+ [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern uint tp_world_broad_phase_cell_count(IntPtr w);
  public PhysicsWorld(float gravityX=0,float gravityY=-9.81f){handle=tp_world_create(gravityX,gravityY);if(handle==IntPtr.Zero)throw new InvalidOperationException("Native TinyPhysics library could not be loaded or initialized.");}
  IntPtr Handle=>handle!=IntPtr.Zero?handle:throw new ObjectDisposedException(nameof(PhysicsWorld));
  public void SetGravity(float x,float y)=>tp_world_set_gravity(Handle,x,y);
@@ -34,6 +52,16 @@ public sealed class PhysicsWorld:IDisposable{
  public void Wake(uint id)=>tp_world_wake(Handle,id);
  public void Sleep(uint id)=>tp_world_sleep(Handle,id);
  public void SetCollisionFilter(uint id,uint group,uint mask)=>tp_world_set_collision_filter(Handle,id,group,mask);
+ public bool DestroyBody(uint id)=>tp_world_destroy_body(Handle,id)!=0;
+ public void ApplyForce(uint id,float x,float y)=>tp_world_apply_force(Handle,id,x,y);
+ public void ApplyImpulse(uint id,float x,float y)=>tp_world_apply_impulse(Handle,id,x,y);
+ public void SetMaterial(uint id,float restitution,float friction)=>tp_world_set_material(Handle,id,restitution,friction);
+ public void SetMass(uint id,float mass,bool isStatic=false)=>tp_world_set_mass(Handle,id,mass,isStatic?1:0);
+ public void SetSolverIterations(int iterations)=>tp_world_set_solver_iterations(Handle,iterations);
+ public bool SaveScene(string path)=>tp_world_save_scene(Handle,path)!=0;
+ public bool LoadScene(string path)=>tp_world_load_scene(Handle,path)!=0;
+ public uint BroadPhaseCandidateCount=>tp_world_broad_phase_candidate_count(Handle);
+ public uint BroadPhaseCellCount=>tp_world_broad_phase_cell_count(Handle);
  public void Step(float dt)=>tp_world_step(Handle,dt);
  public uint BodyCount=>tp_world_body_count(Handle);
  public BodyState GetBody(uint index){if(tp_world_get_body(Handle,index,out var s)==0)throw new ArgumentOutOfRangeException(nameof(index));return s;}

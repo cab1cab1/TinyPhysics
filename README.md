@@ -77,6 +77,32 @@ g++ -std=c++20 -Iinclude src/physics.cpp src/c_api.cpp tests/test_physics.cpp -o
 ./tinyphysics_tests
 ```
 
+## CMake options
+
+| Option | Default | Purpose |
+|---|---:|---|
+| `TINYPHYSICS_BUILD_SANDBOX` | ON | Build the Dear ImGui sandbox |
+| `TINYPHYSICS_BUILD_TESTS` | ON | Build unit and integration tests |
+| `TINYPHYSICS_BUILD_SHARED` | ON | Build shared instead of static library |
+| `TINYPHYSICS_BUILD_BENCHMARKS` | OFF | Build the reproducible benchmark executable |
+
+## Installation and downstream use
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+cmake --install build --prefix /opt/tinyphysics
+```
+
+Downstream CMake projects can use:
+
+```cmake
+find_package(TinyPhysics 1.0 REQUIRED)
+target_link_libraries(my_app PRIVATE TinyPhysics::TinyPhysics)
+```
+
+A complete minimal project is provided in `examples/downstream/`.
+
 ## Benchmarks
 
 Configure and build the optional benchmark executable:
@@ -110,12 +136,27 @@ world.setAngle(box, 0.35f);
 world.applyTorque(box, 2.0f);
 ```
 
+## C API example
+
+```c
+#include <tinyphysics/c_api.h>
+
+tp_world *world = tp_world_create(0.0f, -9.81f);
+uint32_t floor = tp_world_create_box(world, 0, -2, 4, 0.5f, 1, 1);
+uint32_t ball = tp_world_create_circle(world, 0, 1, 0.5f, 1, 0);
+tp_world_apply_impulse(world, ball, 2, 0);
+tp_world_advance(world, 1.0f / 60.0f);
+tp_world_destroy(world);
+(void)floor;
+```
+
 The C API is declared in `include/tinyphysics/c_api.h`. The C# wrapper in `bindings/csharp/` mirrors world creation, gravity, body creation, stepping, fixed accumulation, filtering, sleeping, contact reporting, and body-state inspection.
 
 ## Known limitations
 
 - Collision detection is discrete. Fast bodies can tunnel through thin geometry when the time step is larger than the distance traveled between steps.
-- Scene serialization and continuous collision detection are not implemented.
+- Continuous collision detection is not implemented for box-box or circle-box contact paths; circle-circle swept detection is implemented.
+- Scene serialization is a versioned JSON format and does not support arbitrary custom properties or assets.
 - Invalid public body fields are sanitized where practical; NaN and infinite positions/velocities may be reset during simulation.
 
 ## C# wrapper
@@ -127,6 +168,16 @@ dotnet build bindings/csharp/TinyPhysics.csproj
 ```
 
 Set `TINYPHYSICS_NATIVE_PATH` to the built shared-library path if it is not in the platform's normal library search path. The wrapper intentionally exposes a small API; it is a starting point for applications, not a complete managed physics framework.
+
+## Scene format
+
+Scenes are UTF-8 JSON files with format version `1`. They save world gravity, solver iteration count, fixed timestep, and body shape, position, velocity, geometry, mass, material, angle, angular velocity, static/sleeping state, and collision filtering. Example scenes are in `scenes/`.
+
+Malformed files, unsupported format versions, missing bodies, and non-finite values are rejected or sanitized according to the `World::loadScene` rules.
+
+## Sandbox
+
+Run `tinyphysics_sandbox` to pause, step, reset, adjust gravity and solver settings, spawn stress scenes, select/delete/edit bodies, and visualize boundaries and contact normals. Scene save/load uses the path entered in the controls panel.
 
 ## Project layout
 

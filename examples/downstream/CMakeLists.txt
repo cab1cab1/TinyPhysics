@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.20)
+project(TinyPhysicsDownstreamExample LANGUAGES CXX)
+find_package(TinyPhysics 1.0 REQUIRED)
+add_executable(tinyphysics_downstream main.cpp)
+target_link_libraries(tinyphysics_downstream PRIVATE TinyPhysics::TinyPhysics)
