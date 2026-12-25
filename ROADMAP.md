@@ -12,18 +12,15 @@
 - C, C++ and C# project structure
 - Ubuntu and Windows CI matrix for sandbox-enabled and sandbox-disabled builds
 - Known tunneling and broad-phase limitations documented
+- Spatial-hash broad phase with negative-coordinate support, deduplicated candidates, and large-body fallback
+- Reproducible broad-phase benchmark target
 
 ## Current work
 
-- Phase One: increase edge-case coverage and audit floating-point stability
+- Phase Three: rotational physics design and implementation
 
 ## Remaining work
 
-### Phase Two — Broad phase
-- Add a modular spatial-hash interface
-- Candidate-pair deduplication
-- Negative-coordinate and large-body coverage
-- Broad-phase benchmarks against exhaustive collision detection
 
 ### Phase Three — Rotational physics
 - Angular velocity, acceleration, torque, inertia, and rotation integration

@@ -74,6 +74,18 @@ g++ -std=c++20 -Iinclude src/physics.cpp src/c_api.cpp tests/test_physics.cpp -o
 ./tinyphysics_tests
 ```
 
+## Benchmarks
+
+Configure and build the optional benchmark executable:
+
+```sh
+cmake -S . -B build-bench -DTINYPHYSICS_BUILD_SANDBOX=OFF -DTINYPHYSICS_BUILD_BENCHMARKS=ON
+cmake --build build-bench --config Release
+./build-bench/tinyphysics_benchmarks
+```
+
+The benchmark reports world construction and simulation time for a reproducible grid of circles, so releases can be compared with the same body count and fixed timestep.
+
 ## C++ API example
 
 ```cpp

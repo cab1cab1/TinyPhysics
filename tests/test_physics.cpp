@@ -203,12 +203,36 @@ void restitution_friction_and_resting_contact(){
  CHECK(std::abs(friction.getBody(sliding)->velocity.x)<2);
  CHECK(std::isfinite(friction.getBody(sliding)->position.x));
 }
+void spatial_hash_negative_and_large_bodies(){
+ tp::World w({{0,0},8});
+ auto large=w.createBox({-20,0},{12,.5f},1,true);
+ auto right=w.createCircle({-8.1f,0},.5f);
+ w.getBody(right)->velocity={-2,0};
+ w.step(1.f/60.f);
+ CHECK(w.getBody(large)->position.x==-20);
+ CHECK(std::isfinite(w.getBody(right)->position.x));
+
+ tp::World wide({{0,0},8});
+ wide.createBox({0,0},{60,1},1,true);
+ auto near=wide.createCircle({59.6f,0},.5f);
+ wide.step(1.f/60.f);
+ CHECK(std::isfinite(wide.getBody(near)->position.x));
+
+ tp::World scattered({{0,0},4});
+ for(int y=-20;y<=20;y+=4)
+  for(int x=-20;x<=20;x+=4)
+   scattered.createCircle({static_cast<float>(x),static_cast<float>(y)},.25f);
+ for(int i=0;i<30;++i)scattered.step(1.f/120.f);
+ CHECK(scattered.bodyCount()==121);
+ for(const auto&body:scattered.bodies())CHECK(std::isfinite(body.position.x)&&std::isfinite(body.position.y));
+}
 }
 int main(){
  gravity_and_integration();force_and_impulse();static_bodies_do_not_move();circle_circle_elastic_collision();
  box_box_collision();circle_box_collision_and_inside_case();invalid_time_steps_are_ignored();long_duration_resting_contact();three_box_stack_remains_bounded();body_lifecycle();
  boundary_and_reversed_circle_contacts();boundary_and_reversed_box_contacts();circle_box_boundary_and_inside_directions();
  embedded_and_coincident_shapes();invalid_inputs_and_large_values_remain_finite();restitution_friction_and_resting_contact();
+ spatial_hash_negative_and_large_bodies();
  if(failures){std::cerr<<failures<<" of "<<checks<<" checks failed.\n";return EXIT_FAILURE;}
  std::cout<<"All "<<checks<<" physics checks passed.\n";return EXIT_SUCCESS;
 }

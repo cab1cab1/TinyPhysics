@@ -1,6 +1,11 @@
 #include "tinyphysics/physics.hpp"
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
 namespace tp { namespace {
 float dot(Vec2 a,Vec2 b){return a.x*b.x+a.y*b.y;}
 float len(Vec2 a){return std::sqrt(dot(a,a));}
@@ -9,6 +14,85 @@ float finiteOr(float value,float fallback){return std::isfinite(value)?value:fal
 Vec2 finiteOr(Vec2 value,Vec2 fallback){
  return {finiteOr(value.x,fallback.x),finiteOr(value.y,fallback.y)};
 }
+struct PairHash{
+ std::size_t operator()(const std::pair<std::size_t,std::size_t>&pair)const noexcept{
+  std::uint64_t lo=static_cast<std::uint64_t>(pair.first);
+  std::uint64_t hi=static_cast<std::uint64_t>(pair.second);
+  lo^=lo>>33;lo*=0xff51afd7ed558ccdULL;
+  lo^=hi+(0x9e3779b97f4a7c15ULL+(lo<<6)+(lo>>2));
+  return static_cast<std::size_t>(lo);
+ }
+};
+struct BroadPhaseCell{
+ std::int64_t x{};
+ std::int64_t y{};
+ bool operator==(const BroadPhaseCell&)const=default;
+};
+struct BroadPhaseCellHash{
+ std::size_t operator()(const BroadPhaseCell&cell)const noexcept{
+  std::uint64_t x=static_cast<std::uint64_t>(cell.x);
+  std::uint64_t y=static_cast<std::uint64_t>(cell.y);
+  x^=x>>33;x*=0xff51afd7ed558ccdULL;
+  y^=y>>33;y*=0xc4ceb9fe1a85ec53ULL;
+  return static_cast<std::size_t>(x^(y+0x9e3779b97f4a7c15ULL+(x<<6)+(x>>2)));
+ }
+};
+class IBroadPhase{
+public:
+ virtual ~IBroadPhase()=default;
+ virtual void rebuild(const std::vector<Body>&bodies)=0;
+ virtual std::vector<std::pair<std::size_t,std::size_t>> candidates()const=0;
+};
+class SpatialHashBroadPhase:public IBroadPhase{
+ static constexpr float cellSize_=2.f;
+ static constexpr int maxSpannedCellsPerAxis_=64;
+ std::unordered_map<BroadPhaseCell,std::vector<std::size_t>,BroadPhaseCellHash>cells_;
+ std::vector<std::size_t>largeBodies_;
+ std::vector<std::pair<std::size_t,std::size_t>>candidates_;
+ static std::int64_t cellIndex(float coordinate){
+  if(!std::isfinite(coordinate))return 0;
+  double index=std::floor(static_cast<double>(coordinate)/cellSize_);
+  return static_cast<std::int64_t>(std::clamp(index,-9000000000000000.0,9000000000000000.0));
+ }
+public:
+ void rebuild(const std::vector<Body>&bodies)override{
+  cells_.clear();largeBodies_.clear();candidates_.clear();
+  std::unordered_set<std::pair<std::size_t,std::size_t>,PairHash>pairs;
+  for(std::size_t i=0;i<bodies.size();++i){
+   const Body&b=bodies[i];
+   float halfX=b.shape==Shape::Circle?b.radius:b.halfSize.x;
+   float halfY=b.shape==Shape::Circle?b.radius:b.halfSize.y;
+   if(!std::isfinite(b.position.x)||!std::isfinite(b.position.y)||
+      !std::isfinite(halfX)||!std::isfinite(halfY)||halfX<=0||halfY<=0)continue;
+   float minX=b.position.x-halfX,maxX=b.position.x+halfX;
+   float minY=b.position.y-halfY,maxY=b.position.y+halfY;
+   if(!std::isfinite(minX)||!std::isfinite(maxX)||!std::isfinite(minY)||!std::isfinite(maxY))continue;
+   std::int64_t minCx=cellIndex(minX),maxCx=cellIndex(maxX);
+   std::int64_t minCy=cellIndex(minY),maxCy=cellIndex(maxY);
+   std::uint64_t spanX=static_cast<std::uint64_t>(std::llabs(static_cast<long long>(maxCx-minCx)));
+   std::uint64_t spanY=static_cast<std::uint64_t>(std::llabs(static_cast<long long>(maxCy-minCy)));
+   if(spanX>maxSpannedCellsPerAxis_||spanY>maxSpannedCellsPerAxis_){
+    largeBodies_.push_back(i);
+   }else{
+    for(std::int64_t y=minCy;y<=maxCy;++y)
+     for(std::int64_t x=minCx;x<=maxCx;++x)
+      cells_[{x,y}].push_back(i);
+   }
+  }
+  for(const auto&entry:cells_)
+   for(std::size_t a=0;a<entry.second.size();++a)
+    for(std::size_t b=a+1;b<entry.second.size();++b){
+     std::size_t first=std::min(entry.second[a],entry.second[b]);
+     std::size_t second=std::max(entry.second[a],entry.second[b]);
+     pairs.emplace(first,second);
+    }
+  for(std::size_t large:largeBodies_)
+   for(std::size_t i=0;i<bodies.size();++i)
+    if(i!=large)pairs.emplace(std::min(i,large),std::max(i,large));
+  candidates_.assign(pairs.begin(),pairs.end());
+ }
+ std::vector<std::pair<std::size_t,std::size_t>>candidates()const override{return candidates_;}
+};
 struct Manifold{Vec2 n{};float depth{};bool hit{};};
 Manifold collision(const Body&a,const Body&b){
  if(a.shape==Shape::Circle&&b.shape==Shape::Circle){
@@ -124,10 +208,11 @@ void World::step(float dt){
    }
   }
  }
+ SpatialHashBroadPhase broadPhase;
+ broadPhase.rebuild(bodies_);
  for(int k=0;k<std::max(1,config_.solverIterations);++k)
-  for(std::size_t i=0;i<bodies_.size();++i)
-   for(std::size_t j=i+1;j<bodies_.size();++j){
-    auto&a=bodies_[i];auto&b=bodies_[j];
+  for(const auto&pair:broadPhase.candidates()){
+    auto&a=bodies_[pair.first];auto&b=bodies_[pair.second];
     if(a.isStatic&&b.isStatic)continue;
     auto m=collision(a,b);
     if(m.hit)resolve(a,b,m);
