@@ -17,25 +17,16 @@
 - Angular state, torque, moment of inertia, and rotation integration
 - Oriented box SAT collision detection and broad-phase rotated AABB bounds
 - Angular collision impulses and frictional contact response
+- Fixed-timestep accumulator API
+- Collision filtering and contact reporting
+- Body sleeping and waking
+- C/C# rotational and engine API exposure
 
 ## Current work
-
+ - Phase Five: profile and optimize the broad/narrow phase
 
 ## Remaining work
 
-
-### Phase Three — Rotational physics
-- Angular velocity, acceleration, torque, inertia, and rotation integration
-- Oriented boxes
-- Angular collision impulses and friction
-- Rotational regression coverage
-
-### Phase Four — Engine API
-- Fixed-timestep accumulator API
-- Material and collision-filter configuration
-- Collision events/callbacks
-- Sleeping and waking
-- Better C ABI error reporting and body lookup
 
 ### Phase Five — Performance
 - Profile narrow and broad phases
@@ -60,12 +51,12 @@
 ## Test coverage gaps
 
 - C and C# API behavior
+- C and C# API behavior (basic native coverage; bindings need an external-language test harness)
 - Very high-speed tunneling thresholds
 - Large random generated collision configurations
 - Sanitizer and optimized-build runs in the local environment
 
 ## Architectural limitations
 
-- Narrow phase is called for every body pair until Phase Two is implemented.
 - Physics uses float state and a semi-implicit Euler integration step.
-- No continuous collision detection, broad phase, sleeping, rotation, or oriented geometry yet.
+- No continuous collision detection or scene serialization.

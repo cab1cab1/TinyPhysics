@@ -181,6 +181,8 @@ Manifold collision(const Body&a,const Body&b){
 }
 void resolve(Body&a,Body&b,const Manifold&m){
  float inv=a.invMass+b.invMass;if(!m.hit||inv<=0)return;
+ if(a.isSleeping){a.isSleeping=false;a.sleepTimer=0;}
+ if(b.isSleeping){b.isSleeping=false;b.sleepTimer=0;}
  Vec2 rA=m.contact-a.position,rB=m.contact-b.position;
  Vec2 rv=angularVelocity(rB,b.angularVelocity)+b.velocity
         -(angularVelocity(rA,a.angularVelocity)+a.velocity);
@@ -216,7 +218,8 @@ void resolve(Body&a,Body&b,const Manifold&m){
 }
 World::World(WorldConfig c):
  config_{{finiteOr(c.gravity.x,0),finiteOr(c.gravity.y,0)},
-         std::max(1,c.solverIterations)}{}
+         std::max(1,c.solverIterations),
+         std::max(finiteOr(c.fixedTimestep,1.f/120.f),1e-4f)}{}
 std::uint32_t World::createCircle(Vec2 p,float r,float m,bool s){Body b;b.id=nextId_++;b.shape=Shape::Circle;b.position=finiteOr(p,{0,0});b.radius=std::max(finiteOr(r,.001f),.001f);b.mass=std::max(finiteOr(m,.001f),.001f);b.isStatic=s;b.invMass=s?0:1/b.mass;b.momentOfInertia=s?0:.5f*b.mass*b.radius*b.radius;b.invInertia=s?0:(b.momentOfInertia>0?1/b.momentOfInertia:0);bodies_.push_back(b);return b.id;}
 std::uint32_t World::createBox(Vec2 p,Vec2 h,float m,bool s){Body b;b.id=nextId_++;b.shape=Shape::Box;b.position=finiteOr(p,{0,0});b.halfSize={std::max(finiteOr(h.x,.001f),.001f),std::max(finiteOr(h.y,.001f),.001f)};b.mass=std::max(finiteOr(m,.001f),.001f);b.isStatic=s;b.invMass=s?0:1/b.mass;b.momentOfInertia=s?0:(b.mass/3.f)*(b.halfSize.x*b.halfSize.x+b.halfSize.y*b.halfSize.y);b.invInertia=s?0:(b.momentOfInertia>0?1/b.momentOfInertia:0);bodies_.push_back(b);return b.id;}
 bool World::destroyBody(std::uint32_t id){auto i=std::find_if(bodies_.begin(),bodies_.end(),[&](const Body&b){return b.id==id;});if(i==bodies_.end())return false;bodies_.erase(i);return true;}
@@ -227,22 +230,41 @@ void World::setGravity(Vec2 gravity){
 }
 void World::applyForce(std::uint32_t id,Vec2 f){
  if(!std::isfinite(f.x)||!std::isfinite(f.y))return;
- if(auto*b=getBody(id);b&&!b->isStatic)b->force+=f;
+ if(auto*b=getBody(id);b&&!b->isStatic){b->isSleeping=false;b->sleepTimer=0;b->force+=f;}
 }
 void World::applyImpulse(std::uint32_t id,Vec2 i){
  if(!std::isfinite(i.x)||!std::isfinite(i.y))return;
- if(auto*b=getBody(id);b&&!b->isStatic)b->velocity+=i*b->invMass;
+ if(auto*b=getBody(id);b&&!b->isStatic){b->isSleeping=false;b->sleepTimer=0;b->velocity+=i*b->invMass;}
 }
 void World::applyTorque(std::uint32_t id,float torque){
  if(!std::isfinite(torque))return;
- if(auto*b=getBody(id);b&&!b->isStatic)b->torque+=torque;
+ if(auto*b=getBody(id);b&&!b->isStatic){b->isSleeping=false;b->sleepTimer=0;b->torque+=torque;}
 }
 void World::setAngle(std::uint32_t id,float angle){
  if(!std::isfinite(angle))return;
- if(auto*b=getBody(id);b)b->angle=angle;
+ if(auto*b=getBody(id);b){b->isSleeping=false;b->sleepTimer=0;b->angle=angle;}
+}
+void World::setFixedTimestep(float dt){
+ if(std::isfinite(dt)&&dt>=1e-4f)config_.fixedTimestep=dt;
+}
+void World::wake(std::uint32_t id){
+ if(auto*b=getBody(id);b){b->isSleeping=false;b->sleepTimer=0;}
+}
+void World::sleep(std::uint32_t id){
+ if(auto*b=getBody(id);b&&!b->isStatic){b->isSleeping=true;b->sleepTimer=0;b->velocity={};b->angularVelocity=0;}
+}
+void World::advance(float frameTime){
+ if(!std::isfinite(frameTime)||frameTime<=0)return;
+ accumulator_=std::min(accumulator_+std::min(frameTime,.25f),config_.fixedTimestep*8.f);
+ int safety=0;
+ while(accumulator_+1e-7f>=config_.fixedTimestep&&safety++<8){
+  step(config_.fixedTimestep);
+  accumulator_-=config_.fixedTimestep;
+ }
 }
 void World::step(float dt){
  if(dt<=0||!std::isfinite(dt))return;
+ contacts_.clear();
  for(auto&b:bodies_){
   b.position=finiteOr(b.position,{0,0});
   b.velocity=finiteOr(b.velocity,{0,0});
@@ -260,6 +282,7 @@ void World::step(float dt){
    (b.isStatic?0:.5f*b.mass*b.radius*b.radius):
    (b.isStatic?0:(b.mass/3.f)*(b.halfSize.x*b.halfSize.x+b.halfSize.y*b.halfSize.y));
   b.invInertia=b.isStatic||b.momentOfInertia<=0?0:1/b.momentOfInertia;
+  if(b.isSleeping)continue;
   if(!b.isStatic){
    b.velocity+=(config_.gravity+b.force*b.invMass)*dt;
    b.position+=b.velocity*dt;
@@ -279,9 +302,20 @@ void World::step(float dt){
   for(const auto&pair:broadPhase.candidates()){
     auto&a=bodies_[pair.first];auto&b=bodies_[pair.second];
     if(a.isStatic&&b.isStatic)continue;
+    if(!(a.collisionMask&b.collisionGroup&&b.collisionMask&a.collisionGroup))continue;
     auto m=collision(a,b);
-    if(m.hit)resolve(a,b,m);
+    if(m.hit){
+     resolve(a,b,m);
+     contacts_.push_back({a.id,b.id,m.n,m.depth});
+    }
    }
+ for(auto&b:bodies_){
+  if(b.isStatic||b.isSleeping)continue;
+  float motion=dot(b.velocity,b.velocity)+b.angularVelocity*b.angularVelocity;
+  if(motion<1e-3f)b.sleepTimer+=dt;
+  else b.sleepTimer=0;
+  if(b.sleepTimer>=.75f){b.isSleeping=true;b.sleepTimer=0;b.velocity={};b.angularVelocity=0;}
+ }
 }
 void World::clear(){bodies_.clear();nextId_=1;}
 }

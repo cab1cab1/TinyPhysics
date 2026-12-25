@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 namespace TinyPhysics;
 [StructLayout(LayoutKind.Sequential)] public struct Vec2{public float X,Y;}
-[StructLayout(LayoutKind.Sequential)] public struct BodyState{public uint Id;public Vec2 Position,Velocity;public int IsStatic;public float Angle,AngularVelocity;}
+[StructLayout(LayoutKind.Sequential)] public struct BodyState{public uint Id;public Vec2 Position,Velocity;public int IsStatic;public float Angle,AngularVelocity;public int IsSleeping;public uint CollisionGroup,CollisionMask;}
 public sealed class PhysicsWorld:IDisposable{
  const string Native="tinyphysics";IntPtr handle;
  [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern IntPtr tp_world_create(float gx,float gy);
@@ -11,6 +11,11 @@ public sealed class PhysicsWorld:IDisposable{
  [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern uint tp_world_create_box(IntPtr w,float x,float y,float hx,float hy,float m,int s);
  [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern void tp_world_apply_torque(IntPtr w,uint id,float torque);
  [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern void tp_world_set_angle(IntPtr w,uint id,float angle);
+ [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern void tp_world_advance(IntPtr w,float frameTime);
+ [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern void tp_world_set_fixed_timestep(IntPtr w,float dt);
+ [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern void tp_world_wake(IntPtr w,uint id);
+ [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern void tp_world_sleep(IntPtr w,uint id);
+ [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern void tp_world_set_collision_filter(IntPtr w,uint id,uint group,uint mask);
  [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern void tp_world_step(IntPtr w,float dt);
  [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern uint tp_world_body_count(IntPtr w);
  [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern int tp_world_get_body(IntPtr w,uint i,out BodyState state);
@@ -21,6 +26,11 @@ public sealed class PhysicsWorld:IDisposable{
  public uint CreateBox(float x,float y,float halfWidth,float halfHeight,float mass=1,bool isStatic=false)=>tp_world_create_box(Handle,x,y,halfWidth,halfHeight,mass,isStatic?1:0);
  public void ApplyTorque(uint id,float torque)=>tp_world_apply_torque(Handle,id,torque);
  public void SetAngle(uint id,float angle)=>tp_world_set_angle(Handle,id,angle);
+ public void Advance(float frameTime)=>tp_world_advance(Handle,frameTime);
+ public void SetFixedTimestep(float dt)=>tp_world_set_fixed_timestep(Handle,dt);
+ public void Wake(uint id)=>tp_world_wake(Handle,id);
+ public void Sleep(uint id)=>tp_world_sleep(Handle,id);
+ public void SetCollisionFilter(uint id,uint group,uint mask)=>tp_world_set_collision_filter(Handle,id,group,mask);
  public void Step(float dt)=>tp_world_step(Handle,dt);
  public uint BodyCount=>tp_world_body_count(Handle);
  public BodyState GetBody(uint index){if(tp_world_get_body(Handle,index,out var s)==0)throw new ArgumentOutOfRangeException(nameof(index));return s;}

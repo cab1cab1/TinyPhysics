@@ -26,8 +26,11 @@ struct Body {
  float radius{0.5f},mass{1},invMass{1},restitution{0.15f},friction{0.5f};
  float angle{},angularVelocity{},angularAcceleration{},torque{},momentOfInertia{1},invInertia{};
  bool isStatic{false};
+ bool isSleeping{false};float sleepTimer{};
+ std::uint32_t collisionGroup{1},collisionMask{UINT32_MAX};
 };
-struct WorldConfig{Vec2 gravity{0,-9.81f};int solverIterations{6};};
+struct WorldConfig{Vec2 gravity{0,-9.81f};int solverIterations{6};float fixedTimestep{1.f/120.f};};
+struct Contact{std::uint32_t bodyA{},bodyB{};Vec2 normal{};float depth{};};
 class TP_API World {
 public:
  explicit World(WorldConfig config={});
@@ -39,9 +42,15 @@ public:
  void applyTorque(std::uint32_t id,float torque); void setAngle(std::uint32_t id,float angle);
  void setGravity(Vec2 gravity); Vec2 gravity()const{return config_.gravity;}
  void step(float dt); void clear();
+ void advance(float frameTime);
+ void setFixedTimestep(float dt);
+ float fixedTimestep()const{return config_.fixedTimestep;}
+ void wake(std::uint32_t id); void sleep(std::uint32_t id);
  std::size_t bodyCount()const{return bodies_.size();}
  const std::vector<Body>& bodies()const{return bodies_;}
+ const std::vector<Contact>& contacts()const{return contacts_;}
 private:
- WorldConfig config_;std::vector<Body>bodies_;std::uint32_t nextId_{1};
+ WorldConfig config_;std::vector<Body>bodies_;std::vector<Contact>contacts_;std::uint32_t nextId_{1};
+ float accumulator_{};
 };
 }

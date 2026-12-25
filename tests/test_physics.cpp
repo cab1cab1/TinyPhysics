@@ -256,6 +256,36 @@ void rotational_integration_and_collisions(){
  CHECK(std::isfinite(circleOriented.getBody(circle)->position.x));
  CHECK(circleOriented.getBody(circle)->position.x>1.1f);
 }
+void fixed_step_filter_sleep_and_contacts(){
+ tp::World fixed({{0,-10},8});
+ fixed.setFixedTimestep(1.f/120.f);
+ auto ball=fixed.createCircle({0,5},.5f);
+ fixed.advance(.25f);
+ CHECK(std::isfinite(fixed.getBody(ball)->position.y));
+
+ tp::World filter({{0,-10},8});
+ filter.createBox({0,-1},{3,.5f},1,true);
+ auto falling=filter.createCircle({0,0},.5f);
+ filter.getBody(falling)->collisionMask=0;
+ for(int i=0;i<30;++i)filter.step(1.f/120.f);
+ CHECK(filter.getBody(falling)->position.y<-.2f);
+
+ tp::World sleeping({{0,0},8});
+ auto body=sleeping.createCircle({0,0},.5f);
+ sleeping.sleep(body);
+ CHECK(sleeping.getBody(body)->isSleeping);
+ sleeping.step(1.f/60.f);
+ CHECK(sleeping.getBody(body)->position.x==0&&sleeping.getBody(body)->position.y==0);
+ sleeping.wake(body);
+ CHECK(!sleeping.getBody(body)->isSleeping);
+
+ tp::World contacts({{0,0},8});
+ contacts.createBox({0,-1},{3,.5f},1,true);
+ contacts.createCircle({0,-.0f},.5f);
+ contacts.step(1.f/60.f);
+ CHECK(!contacts.contacts().empty());
+ CHECK(contacts.contacts()[0].depth>=0);
+}
 }
 int main(){
  gravity_and_integration();force_and_impulse();static_bodies_do_not_move();circle_circle_elastic_collision();
@@ -264,6 +294,7 @@ int main(){
  embedded_and_coincident_shapes();invalid_inputs_and_large_values_remain_finite();restitution_friction_and_resting_contact();
  spatial_hash_negative_and_large_bodies();
  rotational_integration_and_collisions();
+ fixed_step_filter_sleep_and_contacts();
  if(failures){std::cerr<<failures<<" of "<<checks<<" checks failed.\n";return EXIT_FAILURE;}
  std::cout<<"All "<<checks<<" physics checks passed.\n";return EXIT_SUCCESS;
 }

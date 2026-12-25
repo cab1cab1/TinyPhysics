@@ -9,11 +9,14 @@ A small, readable 2D rigid-body physics engine with a native C++ API, a C ABI fo
 TinyPhysics is a compact learning-oriented engine, not a general-purpose game framework. It focuses on the core simulation loop and makes the result easy to inspect in the included desktop sandbox.
 
 - 2D rigid bodies: circles and axis-aligned boxes
+- Rotational dynamics: angle, angular velocity, torque, moment of inertia, and oriented boxes
 - Static and dynamic bodies
 - Gravity, force and impulse application
 - Collision detection and impulse-based response
 - Restitution and friction
 - Fixed-step simulation with a small accumulator
+- Spatial-hash broad phase and collision filtering
+- Sleeping, waking, contact reporting, fixed-timestep accumulation
 - C API and a .NET 8 C# wrapper
 - Dear ImGui desktop sandbox (pause, step, reset, spawn bodies, inspect statistics)
 
@@ -112,9 +115,7 @@ The C API is declared in `include/tinyphysics/c_api.h`. The C# wrapper in `bindi
 ## Known limitations
 
 - Collision detection is discrete. Fast bodies can tunnel through thin geometry when the time step is larger than the distance traveled between steps.
-- Broad-phase collision detection is currently exhaustive (`O(n^2)`); use a small fixed step and moderate body counts.
-- Shapes are circles and axis-aligned boxes. Rotation, oriented boxes, torque, and angular response are not implemented.
-- Sleeping, collision filtering, collision events, scene serialization, and continuous collision detection are not implemented.
+- Scene serialization and continuous collision detection are not implemented.
 - Invalid public body fields are sanitized where practical; NaN and infinite positions/velocities may be reset during simulation.
 
 ## C# wrapper
