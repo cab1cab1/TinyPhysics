@@ -1,0 +1,28 @@
+#pragma once
+#include <stdint.h>
+#if defined(_WIN32)
+ #if defined(TINYPHYSICS_EXPORTS)
+  #define TP_C_API __declspec(dllexport)
+ #else
+  #define TP_C_API __declspec(dllimport)
+ #endif
+#else
+ #define TP_C_API __attribute__((visibility("default")))
+#endif
+#ifdef __cplusplus
+extern "C" {
+#endif
+typedef struct tp_world tp_world;
+typedef struct tp_vec2{float x,y;}tp_vec2;
+typedef struct tp_body_state{uint32_t id;tp_vec2 position,velocity;int is_static;}tp_body_state;
+TP_C_API tp_world*tp_world_create(float gx,float gy);
+TP_C_API void tp_world_destroy(tp_world*);
+TP_C_API void tp_world_set_gravity(tp_world*,float gx,float gy);
+TP_C_API uint32_t tp_world_create_circle(tp_world*,float x,float y,float radius,float mass,int is_static);
+TP_C_API uint32_t tp_world_create_box(tp_world*,float x,float y,float hx,float hy,float mass,int is_static);
+TP_C_API void tp_world_step(tp_world*,float dt);
+TP_C_API uint32_t tp_world_body_count(const tp_world*);
+TP_C_API int tp_world_get_body(const tp_world*,uint32_t index,tp_body_state*);
+#ifdef __cplusplus
+}
+#endif
