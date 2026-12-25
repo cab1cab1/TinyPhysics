@@ -23,17 +23,18 @@
 - C/C# rotational and engine API exposure
 - Sandbox body selection, deletion, stress spawning, inspector, boundary, and contact-normal controls
 - Reproducible broad-phase benchmark and Debug/Release/sanitizer CI coverage
+- Fixed-timestep, filter, sleep, contact, C ABI, and C# API exposure
 
 ## Current work
- - Phase Five: continue measured cache/allocation optimization after the sandbox and CI expansion
+- Final verification of the committed implementation and CI matrix
 
 ## Remaining work
 
 
 ### Phase Five — Performance
-- Profile narrow and broad phases
-- Reproducible body-count benchmarks
-- Reduce allocations and improve cache locality
+- Add allocation and cache-locality profiling
+- Optimize candidate storage and repeated solver allocation
+- Measure larger body-count scenes on recorded hardware
 
 ### Phase Six — Sandbox
 - Body selection, deletion, and inspection
