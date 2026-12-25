@@ -1,0 +1,14 @@
+build/
+out/
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.dll
+*.so
+*.dylib
+*.exe
+*.pdb
+bin/
+obj/
