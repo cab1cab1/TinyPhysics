@@ -9,22 +9,41 @@ struct Manifold{Vec2 n{};float depth{};bool hit{};};
 Manifold collision(const Body&a,const Body&b){
  if(a.shape==Shape::Circle&&b.shape==Shape::Circle){
   Vec2 d=b.position-a.position;float r=a.radius+b.radius,d2=dot(d,d);
-  if(d2>=r*r)return{};float dist=std::sqrt(std::max(d2,1e-12f));return{d*(1/dist),r-dist,true};
+  if(d2>=r*r)return{};
+  float dist=std::sqrt(std::max(d2,1e-12f));
+  return{d*(1/dist),r-dist,true};
  }
  if(a.shape==Shape::Box&&b.shape==Shape::Box){
-  Vec2 d=b.position-a.position;float ox=a.halfSize.x+b.halfSize.x-std::abs(d.x),oy=a.halfSize.y+b.halfSize.y-std::abs(d.y);
+  Vec2 d=b.position-a.position;
+  float ox=a.halfSize.x+b.halfSize.x-std::abs(d.x),oy=a.halfSize.y+b.halfSize.y-std::abs(d.y);
   if(ox<=0||oy<=0)return{};
   return{std::abs(d.x)<std::abs(d.y)?Vec2{d.x<0?-1.f:1.f,0}:Vec2{0,d.y<0?-1.f:1.f},std::min(ox,oy),true};
  }
- bool swap=a.shape==Shape::Box;const Body&c=swap?b:a;const Body&box=swap?a:b;
- Vec2 q{std::clamp(c.position.x,box.position.x-box.halfSize.x,box.position.x+box.halfSize.x),
-        std::clamp(c.position.y,box.position.y-box.halfSize.y,box.position.y+box.halfSize.y)};
- Vec2 d=q-c.position;float d2=dot(d,d);if(d2>=c.radius*c.radius)return{};
- Vec2 n;float depth;
- if(d2<1e-12f){float dx=box.halfSize.x-std::abs(c.position.x-box.position.x),dy=box.halfSize.y-std::abs(c.position.y-box.position.y);
-  n=dx<dy?Vec2{c.position.x<box.position.x?-1.f:1.f,0}:Vec2{0,c.position.y<box.position.y?-1.f:1.f};depth=c.radius+std::min(dx,dy);
- }else{float dist=std::sqrt(d2);n=d*(1/dist);depth=c.radius-dist;}
- return{swap?n*-1.f:n,depth,true};
+ const bool swapped=a.shape==Shape::Box;
+ const Body&circle=swapped?b:a;
+ const Body&box=swapped?a:b;
+ const Vec2 local=circle.position-box.position;
+ Vec2 normal;
+ float depth;
+ const bool inside=std::abs(local.x)<=box.halfSize.x&&std::abs(local.y)<=box.halfSize.y;
+ if(inside){
+  const float dx=box.halfSize.x-std::abs(local.x),dy=box.halfSize.y-std::abs(local.y);
+  // Correction moves the circle opposite the manifold normal, out through its nearest face.
+  if(dx<dy){normal={local.x<0?1.f:-1.f,0};depth=circle.radius+dx;}
+  else{normal={0,local.y<0?1.f:-1.f};depth=circle.radius+dy;}
+ }else{
+  Vec2 closest{
+   std::clamp(circle.position.x,box.position.x-box.halfSize.x,box.position.x+box.halfSize.x),
+   std::clamp(circle.position.y,box.position.y-box.halfSize.y,box.position.y+box.halfSize.y)
+  };
+  Vec2 delta=closest-circle.position;
+  float distanceSquared=dot(delta,delta);
+  if(distanceSquared>=circle.radius*circle.radius)return{};
+  float distance=std::sqrt(std::max(distanceSquared,1e-12f));
+  normal=delta*(1.0f/distance);
+  depth=circle.radius-distance;
+ }
+ return{swapped?normal*-1.0f:normal,depth,true};
 }
 void resolve(Body&a,Body&b,const Manifold&m){
  float inv=a.invMass+b.invMass;if(!m.hit||inv<=0)return;
