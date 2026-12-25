@@ -16,7 +16,7 @@ bool near(float a,float b,float e=1e-3f){return std::isfinite(a)&&std::abs(a-b)<
 void gravity_and_integration(){
  tp::World w({{0,-10},8});auto id=w.createCircle({0,10},.5f);
  for(int i=0;i<120;++i)w.step(1.f/120.f);
- auto*b=w.getBody(id);CHECK(b);CHECK(near(b->velocity.y,-10,2e-3f));CHECK(near(b->position.y,-40.4167f,3e-2f));
+ auto*b=w.getBody(id);CHECK(b);CHECK(near(b->velocity.y,-10,2e-3f));CHECK(near(b->position.y,4.95833f,3e-2f));
 }
 void force_and_impulse(){
  tp::World w({{0,0},8});auto id=w.createCircle({0,0},.5f,2);
