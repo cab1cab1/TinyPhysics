@@ -110,7 +110,7 @@ world.setAngle(box, 0.35f);
 world.applyTorque(box, 2.0f);
 ```
 
-The C API is declared in `include/tinyphysics/c_api.h`. The C# wrapper in `bindings/csharp/` mirrors world creation, gravity, body creation, stepping, body counting, and body-state inspection.
+The C API is declared in `include/tinyphysics/c_api.h`. The C# wrapper in `bindings/csharp/` mirrors world creation, gravity, body creation, stepping, fixed accumulation, filtering, sleeping, contact reporting, and body-state inspection.
 
 ## Known limitations
 

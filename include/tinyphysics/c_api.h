@@ -15,6 +15,7 @@ extern "C" {
 typedef struct tp_world tp_world;
 typedef struct tp_vec2{float x,y;}tp_vec2;
 typedef struct tp_body_state{uint32_t id;tp_vec2 position,velocity;int is_static;float angle,angular_velocity;int is_sleeping;uint32_t collision_group,collision_mask;}tp_body_state;
+typedef struct tp_contact_state{uint32_t body_a,body_b;tp_vec2 normal,point;float depth;}tp_contact_state;
 TP_C_API tp_world*tp_world_create(float gx,float gy);
 TP_C_API void tp_world_destroy(tp_world*);
 TP_C_API void tp_world_set_gravity(tp_world*,float gx,float gy);
@@ -28,6 +29,8 @@ TP_C_API void tp_world_set_fixed_timestep(tp_world*,float dt);
 TP_C_API void tp_world_wake(tp_world*,uint32_t id);
 TP_C_API void tp_world_sleep(tp_world*,uint32_t id);
 TP_C_API void tp_world_set_collision_filter(tp_world*,uint32_t id,uint32_t group,uint32_t mask);
+TP_C_API uint32_t tp_world_contact_count(const tp_world*);
+TP_C_API int tp_world_get_contact(const tp_world*,uint32_t index,tp_contact_state*);
 TP_C_API uint32_t tp_world_body_count(const tp_world*);
 TP_C_API int tp_world_get_body(const tp_world*,uint32_t index,tp_body_state*);
 #ifdef __cplusplus

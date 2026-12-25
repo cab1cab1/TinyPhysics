@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 namespace TinyPhysics;
 [StructLayout(LayoutKind.Sequential)] public struct Vec2{public float X,Y;}
 [StructLayout(LayoutKind.Sequential)] public struct BodyState{public uint Id;public Vec2 Position,Velocity;public int IsStatic;public float Angle,AngularVelocity;public int IsSleeping;public uint CollisionGroup,CollisionMask;}
+[StructLayout(LayoutKind.Sequential)] public struct ContactState{public uint BodyA,BodyB;public Vec2 Normal,Point;public float Depth;}
 public sealed class PhysicsWorld:IDisposable{
  const string Native="tinyphysics";IntPtr handle;
  [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern IntPtr tp_world_create(float gx,float gy);
@@ -19,6 +20,8 @@ public sealed class PhysicsWorld:IDisposable{
  [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern void tp_world_step(IntPtr w,float dt);
  [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern uint tp_world_body_count(IntPtr w);
  [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern int tp_world_get_body(IntPtr w,uint i,out BodyState state);
+ [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern uint tp_world_contact_count(IntPtr w);
+ [DllImport(Native,CallingConvention=CallingConvention.Cdecl)]static extern int tp_world_get_contact(IntPtr w,uint i,out ContactState state);
  public PhysicsWorld(float gravityX=0,float gravityY=-9.81f){handle=tp_world_create(gravityX,gravityY);if(handle==IntPtr.Zero)throw new InvalidOperationException("Native TinyPhysics library could not be loaded or initialized.");}
  IntPtr Handle=>handle!=IntPtr.Zero?handle:throw new ObjectDisposedException(nameof(PhysicsWorld));
  public void SetGravity(float x,float y)=>tp_world_set_gravity(Handle,x,y);
@@ -34,6 +37,8 @@ public sealed class PhysicsWorld:IDisposable{
  public void Step(float dt)=>tp_world_step(Handle,dt);
  public uint BodyCount=>tp_world_body_count(Handle);
  public BodyState GetBody(uint index){if(tp_world_get_body(Handle,index,out var s)==0)throw new ArgumentOutOfRangeException(nameof(index));return s;}
+ public uint ContactCount=>tp_world_contact_count(Handle);
+ public ContactState GetContact(uint index){if(tp_world_get_contact(Handle,index,out var s)==0)throw new ArgumentOutOfRangeException(nameof(index));return s;}
  public void Dispose(){if(handle!=IntPtr.Zero){tp_world_destroy(handle);handle=IntPtr.Zero;}GC.SuppressFinalize(this);}
  ~PhysicsWorld(){if(handle!=IntPtr.Zero)tp_world_destroy(handle);}
 }

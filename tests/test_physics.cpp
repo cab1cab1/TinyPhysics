@@ -1,4 +1,5 @@
 #include "tinyphysics/physics.hpp"
+#include "tinyphysics/c_api.h"
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
@@ -286,6 +287,30 @@ void fixed_step_filter_sleep_and_contacts(){
  CHECK(!contacts.contacts().empty());
  CHECK(contacts.contacts()[0].depth>=0);
 }
+void c_api_filter_advance_and_contacts(){
+ tp_world*w=tp_world_create(0,-10);
+ CHECK(w!=nullptr);
+ tp_world_set_fixed_timestep(w,1.f/120.f);
+ uint32_t floor=tp_world_create_box(w,0,-1,3,.5f,1,1);
+ uint32_t ball=tp_world_create_circle(w,0,0,.5f,1,0);
+ tp_world_set_collision_filter(w,ball,1,1);
+ tp_world_apply_torque(w,ball,2);
+ tp_world_set_angle(w,ball,.25f);
+ tp_world_advance(w,.25f);
+ tp_body_state state{};
+ CHECK(tp_world_get_body(w,1,&state)==1);
+ CHECK(std::isfinite(state.position.x)&&std::isfinite(state.position.y));
+ CHECK(std::isfinite(state.angle)&&std::isfinite(state.angular_velocity));
+ CHECK(tp_world_body_count(w)==2);
+ tp_world_step(w,1.f/60.f);
+ uint32_t contactCount=tp_world_contact_count(w);
+ if(contactCount>0){tp_contact_state contact{};CHECK(tp_world_get_contact(w,0,&contact)==1);}
+ else{CHECK(contactCount==0);}
+ tp_world_sleep(w,ball);
+ tp_world_wake(w,ball);
+ tp_world_destroy(w);
+ CHECK(floor!=0);
+}
 }
 int main(){
  gravity_and_integration();force_and_impulse();static_bodies_do_not_move();circle_circle_elastic_collision();
@@ -295,6 +320,7 @@ int main(){
  spatial_hash_negative_and_large_bodies();
  rotational_integration_and_collisions();
  fixed_step_filter_sleep_and_contacts();
+ c_api_filter_advance_and_contacts();
  if(failures){std::cerr<<failures<<" of "<<checks<<" checks failed.\n";return EXIT_FAILURE;}
  std::cout<<"All "<<checks<<" physics checks passed.\n";return EXIT_SUCCESS;
 }

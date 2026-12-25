@@ -18,4 +18,6 @@ void tp_world_sleep(tp_world*w,uint32_t id){if(w)w->value.sleep(id);}
 void tp_world_set_collision_filter(tp_world*w,uint32_t id,uint32_t group,uint32_t mask){if(auto*b=w?w->value.getBody(id):nullptr){b->collisionGroup=group;b->collisionMask=mask;}}
 uint32_t tp_world_body_count(const tp_world*w){return w?static_cast<uint32_t>(w->value.bodyCount()):0;}
 int tp_world_get_body(const tp_world*w,uint32_t i,tp_body_state*out){if(!w||!out||i>=w->value.bodies().size())return 0;const auto&b=w->value.bodies()[i];out->id=b.id;out->position={b.position.x,b.position.y};out->velocity={b.velocity.x,b.velocity.y};out->is_static=b.isStatic?1:0;out->angle=b.angle;out->angular_velocity=b.angularVelocity;out->is_sleeping=b.isSleeping?1:0;out->collision_group=b.collisionGroup;out->collision_mask=b.collisionMask;return 1;}
+uint32_t tp_world_contact_count(const tp_world*w){return w?static_cast<uint32_t>(w->value.contacts().size()):0;}
+int tp_world_get_contact(const tp_world*w,uint32_t i,tp_contact_state*out){if(!w||!out||i>=w->value.contacts().size())return 0;const auto&c=w->value.contacts()[i];out->body_a=c.bodyA;out->body_b=c.bodyB;out->normal={c.normal.x,c.normal.y};out->point={c.point.x,c.point.y};out->depth=c.depth;return 1;}
 }
