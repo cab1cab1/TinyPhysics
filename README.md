@@ -18,7 +18,7 @@ TinyPhysics is a compact learning-oriented engine, not a general-purpose game fr
 - Spatial-hash broad phase and collision filtering
 - Sleeping, waking, contact reporting, fixed-timestep accumulation
 - C API and a .NET 8 C# wrapper
-- Dear ImGui desktop sandbox (pause, step, reset, spawn bodies, inspect statistics)
+- Dear ImGui desktop sandbox (pause, step, reset, stress spawning, body selection/inspection/deletion, boundaries, contact normals)
 
 Rendering is deliberately kept out of the physics library. The sandbox uses OpenGL through GLFW and Dear ImGui; applications are free to use another renderer.
 

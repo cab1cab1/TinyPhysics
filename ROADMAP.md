@@ -21,9 +21,11 @@
 - Collision filtering and contact reporting
 - Body sleeping and waking
 - C/C# rotational and engine API exposure
+- Sandbox body selection, deletion, stress spawning, inspector, boundary, and contact-normal controls
+- Reproducible broad-phase benchmark and Debug/Release/sanitizer CI coverage
 
 ## Current work
- - Phase Five: profile and optimize the broad/narrow phase
+ - Phase Five: continue measured cache/allocation optimization after the sandbox and CI expansion
 
 ## Remaining work
 

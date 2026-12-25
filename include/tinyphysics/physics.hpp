@@ -30,7 +30,7 @@ struct Body {
  std::uint32_t collisionGroup{1},collisionMask{UINT32_MAX};
 };
 struct WorldConfig{Vec2 gravity{0,-9.81f};int solverIterations{6};float fixedTimestep{1.f/120.f};};
-struct Contact{std::uint32_t bodyA{},bodyB{};Vec2 normal{};float depth{};};
+struct Contact{std::uint32_t bodyA{},bodyB{};Vec2 normal{},point{};float depth{};};
 class TP_API World {
 public:
  explicit World(WorldConfig config={});

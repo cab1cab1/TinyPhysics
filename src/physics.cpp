@@ -306,7 +306,7 @@ void World::step(float dt){
     auto m=collision(a,b);
     if(m.hit){
      resolve(a,b,m);
-     contacts_.push_back({a.id,b.id,m.n,m.depth});
+     contacts_.push_back({a.id,b.id,m.n,m.contact,m.depth});
     }
    }
  for(auto&b:bodies_){
