@@ -226,6 +226,36 @@ void spatial_hash_negative_and_large_bodies(){
  CHECK(scattered.bodyCount()==121);
  for(const auto&body:scattered.bodies())CHECK(std::isfinite(body.position.x)&&std::isfinite(body.position.y));
 }
+void rotational_integration_and_collisions(){
+ tp::World w({{0,0},8});
+ auto box=w.createBox({0,0},{1,.5f});
+ w.applyTorque(box,10);
+ w.step(1.f/120.f);
+ const auto*b=w.getBody(box);
+ CHECK(std::isfinite(b->angle)&&std::isfinite(b->angularVelocity));
+ CHECK(b->angularVelocity!=0&&b->angle!=0);
+ CHECK(b->momentOfInertia>0&&b->invInertia>0);
+
+ tp::World oriented({{0,-9.81f},12});
+ auto floor=oriented.createBox({0,-2},{4,.5f},1,true);
+ oriented.setAngle(floor,0);
+ auto tilt=oriented.createBox({0,0},{1,.5f});
+ oriented.setAngle(tilt,3.14159265f/4.f);
+ oriented.getBody(tilt)->restitution=0;
+ oriented.getBody(tilt)->friction=.8f;
+ for(int i=0;i<60;++i)oriented.step(1.f/120.f);
+ CHECK(std::isfinite(oriented.getBody(tilt)->position.x));
+ CHECK(std::isfinite(oriented.getBody(tilt)->position.y));
+ CHECK(std::isfinite(oriented.getBody(tilt)->angle));
+
+ tp::World circleOriented({{0,0},8});
+ auto rotated=circleOriented.createBox({0,0},{1,.5f},1,true);
+ circleOriented.setAngle(rotated,3.14159265f/4.f);
+ auto circle=circleOriented.createCircle({1.2f,0},.5f);
+ circleOriented.step(1.f/60.f);
+ CHECK(std::isfinite(circleOriented.getBody(circle)->position.x));
+ CHECK(circleOriented.getBody(circle)->position.x>1.1f);
+}
 }
 int main(){
  gravity_and_integration();force_and_impulse();static_bodies_do_not_move();circle_circle_elastic_collision();
@@ -233,6 +263,7 @@ int main(){
  boundary_and_reversed_circle_contacts();boundary_and_reversed_box_contacts();circle_box_boundary_and_inside_directions();
  embedded_and_coincident_shapes();invalid_inputs_and_large_values_remain_finite();restitution_friction_and_resting_contact();
  spatial_hash_negative_and_large_bodies();
+ rotational_integration_and_collisions();
  if(failures){std::cerr<<failures<<" of "<<checks<<" checks failed.\n";return EXIT_FAILURE;}
  std::cout<<"All "<<checks<<" physics checks passed.\n";return EXIT_SUCCESS;
 }

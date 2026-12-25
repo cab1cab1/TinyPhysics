@@ -24,6 +24,7 @@ struct Body {
  std::uint32_t id{}; Shape shape{Shape::Circle};
  Vec2 position{},velocity{},force{},halfSize{0.5f,0.5f};
  float radius{0.5f},mass{1},invMass{1},restitution{0.15f},friction{0.5f};
+ float angle{},angularVelocity{},angularAcceleration{},torque{},momentOfInertia{1},invInertia{};
  bool isStatic{false};
 };
 struct WorldConfig{Vec2 gravity{0,-9.81f};int solverIterations{6};};
@@ -35,6 +36,7 @@ public:
  bool destroyBody(std::uint32_t id);
  Body* getBody(std::uint32_t id); const Body* getBody(std::uint32_t id)const;
  void applyForce(std::uint32_t id,Vec2 force); void applyImpulse(std::uint32_t id,Vec2 impulse);
+ void applyTorque(std::uint32_t id,float torque); void setAngle(std::uint32_t id,float angle);
  void setGravity(Vec2 gravity); Vec2 gravity()const{return config_.gravity;}
  void step(float dt); void clear();
  std::size_t bodyCount()const{return bodies_.size();}

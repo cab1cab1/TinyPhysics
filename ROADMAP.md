@@ -14,10 +14,12 @@
 - Known tunneling and broad-phase limitations documented
 - Spatial-hash broad phase with negative-coordinate support, deduplicated candidates, and large-body fallback
 - Reproducible broad-phase benchmark target
+- Angular state, torque, moment of inertia, and rotation integration
+- Oriented box SAT collision detection and broad-phase rotated AABB bounds
+- Angular collision impulses and frictional contact response
 
 ## Current work
 
-- Phase Three: rotational physics design and implementation
 
 ## Remaining work
 

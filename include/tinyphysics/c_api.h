@@ -14,12 +14,14 @@ extern "C" {
 #endif
 typedef struct tp_world tp_world;
 typedef struct tp_vec2{float x,y;}tp_vec2;
-typedef struct tp_body_state{uint32_t id;tp_vec2 position,velocity;int is_static;}tp_body_state;
+typedef struct tp_body_state{uint32_t id;tp_vec2 position,velocity;int is_static;float angle,angular_velocity;}tp_body_state;
 TP_C_API tp_world*tp_world_create(float gx,float gy);
 TP_C_API void tp_world_destroy(tp_world*);
 TP_C_API void tp_world_set_gravity(tp_world*,float gx,float gy);
 TP_C_API uint32_t tp_world_create_circle(tp_world*,float x,float y,float radius,float mass,int is_static);
 TP_C_API uint32_t tp_world_create_box(tp_world*,float x,float y,float hx,float hy,float mass,int is_static);
+TP_C_API void tp_world_apply_torque(tp_world*,uint32_t id,float torque);
+TP_C_API void tp_world_set_angle(tp_world*,uint32_t id,float angle);
 TP_C_API void tp_world_step(tp_world*,float dt);
 TP_C_API uint32_t tp_world_body_count(const tp_world*);
 TP_C_API int tp_world_get_body(const tp_world*,uint32_t index,tp_body_state*);

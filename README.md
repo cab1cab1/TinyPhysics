@@ -99,6 +99,14 @@ world.applyImpulse(ball, {3, 0});
 world.step(1.0f / 120.0f);
 ```
 
+Bodies also expose angle, angular velocity, torque, moment of inertia, and inverse inertia. Use `setAngle`, `applyTorque`, and `World::step` for rotational simulation:
+
+```cpp
+auto box = world.createBox({0, 1}, {0.5f, 0.25f});
+world.setAngle(box, 0.35f);
+world.applyTorque(box, 2.0f);
+```
+
 The C API is declared in `include/tinyphysics/c_api.h`. The C# wrapper in `bindings/csharp/` mirrors world creation, gravity, body creation, stepping, body counting, and body-state inspection.
 
 ## Known limitations
