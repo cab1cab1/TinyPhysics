@@ -35,7 +35,7 @@ public:
  bool destroyBody(std::uint32_t id);
  Body* getBody(std::uint32_t id); const Body* getBody(std::uint32_t id)const;
  void applyForce(std::uint32_t id,Vec2 force); void applyImpulse(std::uint32_t id,Vec2 impulse);
- void setGravity(Vec2 gravity){config_.gravity=gravity;} Vec2 gravity()const{return config_.gravity;}
+ void setGravity(Vec2 gravity); Vec2 gravity()const{return config_.gravity;}
  void step(float dt); void clear();
  std::size_t bodyCount()const{return bodies_.size();}
  const std::vector<Body>& bodies()const{return bodies_;}

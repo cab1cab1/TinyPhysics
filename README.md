@@ -67,6 +67,36 @@ cmake --build build -j
 ctest --test-dir build --output-on-failure
 ```
 
+The physics regression executable also compiles directly when CMake is unavailable:
+
+```sh
+g++ -std=c++20 -Iinclude src/physics.cpp src/c_api.cpp tests/test_physics.cpp -o tinyphysics_tests
+./tinyphysics_tests
+```
+
+## C++ API example
+
+```cpp
+#include "tinyphysics/physics.hpp"
+
+tp::World world({{0, -9.81f}, 8});
+auto floor = world.createBox({0, -5}, {10, 1}, 1, true);
+auto ball = world.createCircle({0, 2}, 0.5f);
+
+world.applyImpulse(ball, {3, 0});
+world.step(1.0f / 120.0f);
+```
+
+The C API is declared in `include/tinyphysics/c_api.h`. The C# wrapper in `bindings/csharp/` mirrors world creation, gravity, body creation, stepping, body counting, and body-state inspection.
+
+## Known limitations
+
+- Collision detection is discrete. Fast bodies can tunnel through thin geometry when the time step is larger than the distance traveled between steps.
+- Broad-phase collision detection is currently exhaustive (`O(n^2)`); use a small fixed step and moderate body counts.
+- Shapes are circles and axis-aligned boxes. Rotation, oriented boxes, torque, and angular response are not implemented.
+- Sleeping, collision filtering, collision events, scene serialization, and continuous collision detection are not implemented.
+- Invalid public body fields are sanitized where practical; NaN and infinite positions/velocities may be reset during simulation.
+
 ## C# wrapper
 
 Build the native library first, then:

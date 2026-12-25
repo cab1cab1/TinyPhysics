@@ -94,10 +94,121 @@ void body_lifecycle(){
  CHECK(a!=b);CHECK(w.bodyCount()==2);CHECK(!w.destroyBody(999999));CHECK(w.destroyBody(a));
  CHECK(w.getBody(a)==nullptr);CHECK(w.bodyCount()==1);w.clear();CHECK(w.bodyCount()==0);
 }
+void boundary_and_reversed_circle_contacts(){
+ tp::World touching({{0,0},8});
+ auto a=touching.createCircle({-1,0},.5f);
+ auto b=touching.createCircle({0,0},.5f);
+ touching.step(1.f/120.f);
+ CHECK(touching.getBody(a)->position.x<=-1.f);
+ CHECK(touching.getBody(b)->position.x>=0.f);
+
+ tp::World reversed({{0,0},8});
+ auto right=reversed.createCircle({.6f,0},.5f);
+ auto left=reversed.createCircle({-.6f,0},.5f);
+ reversed.getBody(right)->velocity={-2,0};
+ reversed.getBody(left)->velocity={2,0};
+ reversed.step(.1f);
+ CHECK(reversed.getBody(right)->velocity.x>reversed.getBody(left)->velocity.x);
+ CHECK(reversed.getBody(left)->position.x<reversed.getBody(right)->position.x);
+}
+void boundary_and_reversed_box_contacts(){
+ tp::World touching({{0,0},8});
+ auto a=touching.createBox({-.5f,0},{.5f,.5f});
+ auto b=touching.createBox({.5f,0},{.5f,.5f});
+ touching.step(1.f/120.f);
+ CHECK(touching.getBody(a)->position.x<=-.5f);
+ CHECK(touching.getBody(b)->position.x>=.5f);
+
+ tp::World vertical({{0,0},8});
+ auto bottom=vertical.createBox({0,-.5f},{.5f,.5f});
+ auto top=vertical.createBox({0,.5f},{.5f,.5f});
+ vertical.step(1.f/120.f);
+ CHECK(vertical.getBody(bottom)->position.y<=-.5f);
+ CHECK(vertical.getBody(top)->position.y>=.5f);
+}
+void circle_box_boundary_and_inside_directions(){
+ const tp::Vec2 corners[]={{-2.5f,0},{2.5f,0},{0,-2.5f},{0,2.5f},{-2.2f,-2.2f}};
+ for(const auto&corner:corners){
+  tp::World w({{0,0},8});
+  w.createBox({0,0},{2,2},1,true);
+  auto circle=w.createCircle(corner,.5f);
+  w.step(1.f/60.f);
+  const auto*c=w.getBody(circle);
+  CHECK(std::isfinite(c->position.x)&&std::isfinite(c->position.y));
+ }
+
+ const tp::Vec2 inside[]={{1.7f,0},{-1.7f,0},{0,1.7f},{0,-1.7f}};
+ for(const auto&p:inside){
+  tp::World w({{0,0},8});
+  auto box=w.createBox({0,0},{2,2},1,true);
+  auto circle=w.createCircle(p,.5f);
+  w.step(1.f/60.f);
+  const auto*c=w.getBody(circle);const auto*b=w.getBody(box);
+  CHECK(std::abs(c->position.x)>1.6f||std::abs(c->position.y)>1.6f);
+  CHECK(b->position.x==0&&b->position.y==0);
+ }
+}
+void embedded_and_coincident_shapes(){
+ tp::World coincident({{0,0},8});
+ auto a=coincident.createCircle({0,0},.5f);
+ auto b=coincident.createCircle({0,0},.5f);
+ for(int i=0;i<20;++i)coincident.step(1.f/120.f);
+ CHECK(std::isfinite(coincident.getBody(a)->position.x));
+ CHECK(std::isfinite(coincident.getBody(b)->position.x));
+ CHECK(coincident.getBody(a)->position.x!=coincident.getBody(b)->position.x);
+
+ tp::World boxes({{0,0},8});
+ auto staticBox=boxes.createBox({0,0},{2,2},1,true);
+ auto dynamicBox=boxes.createBox({0,0},{.5f,.5f});
+ boxes.step(1.f/60.f);
+ CHECK(boxes.getBody(staticBox)->position.x==0);
+ CHECK(std::isfinite(boxes.getBody(dynamicBox)->position.x));
+}
+void invalid_inputs_and_large_values_remain_finite(){
+ tp::World w({{std::numeric_limits<float>::quiet_NaN(),std::numeric_limits<float>::infinity()},8});
+ auto circle=w.createCircle({std::numeric_limits<float>::quiet_NaN(),2},
+                           std::numeric_limits<float>::infinity(),
+                           std::numeric_limits<float>::quiet_NaN());
+ auto box=w.createBox({2,std::numeric_limits<float>::infinity()},
+                      {std::numeric_limits<float>::quiet_NaN(),-1},
+                      std::numeric_limits<float>::infinity());
+ w.setGravity({std::numeric_limits<float>::quiet_NaN(),std::numeric_limits<float>::infinity()});
+ w.applyForce(circle,{std::numeric_limits<float>::infinity(),0});
+ w.applyImpulse(circle,{0,std::numeric_limits<float>::quiet_NaN()});
+ auto*c=w.getBody(circle);auto*b=w.getBody(box);
+ c->velocity={std::numeric_limits<float>::infinity(),0};
+ b->position={std::numeric_limits<float>::quiet_NaN(),0};
+ for(int i=0;i<120;++i)w.step(1.f/120.f);
+ CHECK(std::isfinite(c->position.x)&&std::isfinite(c->position.y));
+ CHECK(std::isfinite(c->velocity.x)&&std::isfinite(c->velocity.y));
+ CHECK(std::isfinite(b->position.x)&&std::isfinite(b->position.y));
+ CHECK(w.gravity().x==0&&w.gravity().y==0);
+}
+void restitution_friction_and_resting_contact(){
+ tp::World restitution({{0,0},8});
+ auto floor=restitution.createBox({0,-1},{3,.5f},1,true);
+ auto ball=restitution.createCircle({0,-.0f},.5f);
+ restitution.getBody(ball)->restitution=1;
+ restitution.getBody(ball)->velocity={0,-2};
+ restitution.step(1.f/60.f);
+ CHECK(restitution.getBody(ball)->velocity.y>0);
+ CHECK(restitution.getBody(floor)->velocity.y==0);
+
+ tp::World friction({{0,-9.81f},12});
+ friction.createBox({0,-.5f},{3,.5f},1,true);
+ auto sliding=friction.createCircle({0,.5f},.5f);
+ friction.getBody(sliding)->friction=.9f;
+ friction.getBody(sliding)->velocity={2,0};
+ for(int i=0;i<60;++i)friction.step(1.f/120.f);
+ CHECK(std::abs(friction.getBody(sliding)->velocity.x)<2);
+ CHECK(std::isfinite(friction.getBody(sliding)->position.x));
+}
 }
 int main(){
  gravity_and_integration();force_and_impulse();static_bodies_do_not_move();circle_circle_elastic_collision();
  box_box_collision();circle_box_collision_and_inside_case();invalid_time_steps_are_ignored();long_duration_resting_contact();three_box_stack_remains_bounded();body_lifecycle();
+ boundary_and_reversed_circle_contacts();boundary_and_reversed_box_contacts();circle_box_boundary_and_inside_directions();
+ embedded_and_coincident_shapes();invalid_inputs_and_large_values_remain_finite();restitution_friction_and_resting_contact();
  if(failures){std::cerr<<failures<<" of "<<checks<<" checks failed.\n";return EXIT_FAILURE;}
  std::cout<<"All "<<checks<<" physics checks passed.\n";return EXIT_SUCCESS;
 }
