@@ -1,0 +1,14 @@
+#include "tinyphysics/c_api.h"
+#include "tinyphysics/physics.hpp"
+#include <new>
+struct tp_world{tp::World value;tp_world(float x,float y):value({{x,y},6}){}};
+extern "C"{
+tp_world*tp_world_create(float x,float y){return new(std::nothrow)tp_world(x,y);}
+void tp_world_destroy(tp_world*w){delete w;}
+void tp_world_set_gravity(tp_world*w,float x,float y){if(w)w->value.setGravity({x,y});}
+uint32_t tp_world_create_circle(tp_world*w,float x,float y,float r,float m,int s){return w?w->value.createCircle({x,y},r,m,s!=0):0;}
+uint32_t tp_world_create_box(tp_world*w,float x,float y,float hx,float hy,float m,int s){return w?w->value.createBox({x,y},{hx,hy},m,s!=0):0;}
+void tp_world_step(tp_world*w,float dt){if(w)w->value.step(dt);}
+uint32_t tp_world_body_count(const tp_world*w){return w?static_cast<uint32_t>(w->value.bodyCount()):0;}
+int tp_world_get_body(const tp_world*w,uint32_t i,tp_body_state*out){if(!w||!out||i>=w->value.bodies().size())return 0;const auto&b=w->value.bodies()[i];out->id=b.id;out->position={b.position.x,b.position.y};out->velocity={b.velocity.x,b.velocity.y};out->is_static=b.isStatic?1:0;return 1;}
+}
