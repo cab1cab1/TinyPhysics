@@ -80,6 +80,7 @@ void three_box_stack_remains_bounded(){
  for(int i=0;i<1800;++i)w.step(1.f/120.f);
  const auto*a=w.getBody(bottom);const auto*b=w.getBody(middle);const auto*c=w.getBody(top);
  CHECK(a&&b&&c);
+ std::cerr << "STACK positions=" << a->position.y << "," << b->position.y << "," << c->position.y << " velocities=" << a->velocity.y << "," << b->velocity.y << "," << c->velocity.y << '\n';
  CHECK(std::isfinite(a->position.y)&&std::isfinite(b->position.y)&&std::isfinite(c->position.y));
  CHECK(a->position.y>.35f);
  CHECK(b->position.y>a->position.y+.65f);
