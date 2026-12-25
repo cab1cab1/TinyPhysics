@@ -29,9 +29,11 @@
 - C and C# integration coverage
 - Sandbox body editing, scene controls, diagnostics, and rotated rendering
 - Debug, Release, static, shared, sanitizer, and sandbox CI coverage
+- Full Ubuntu and Windows CI rerun passed across Debug/Release and sandbox ON/OFF
+- v1.0.0 tagged and published with source, AppImage, EXE, and Windows ZIP assets
 
 ## Current work
-- Final v1.0.0 verification and release asset preparation
+- Maintenance and future performance profiling
 
 ## Remaining work
 
