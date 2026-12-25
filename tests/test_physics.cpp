@@ -5,6 +5,7 @@
 #include <iostream>
 #include <limits>
 #include <random>
+#include <filesystem>
 
 namespace {
 int failures=0, checks=0;
@@ -313,6 +314,8 @@ void c_api_filter_advance_and_contacts(){
  CHECK(floor!=0);
 }
 void serialization_round_trip(){
+ const std::filesystem::path scenePath=std::filesystem::temp_directory_path()/"tinyphysics_scene_test.json";
+ const std::filesystem::path missingPath=std::filesystem::temp_directory_path()/"does_not_exist_tinyphysics.json";
  tp::World saved({{1,-12},10});
  saved.setFixedTimestep(1.f/90.f);
  auto circle=saved.createCircle({2,-3},.75f,2,false);
@@ -322,9 +325,9 @@ void serialization_round_trip(){
  saved.getBody(circle)->collisionMask=5;
  auto box=saved.createBox({-4,5},{1.2f,.6f},4,true);
  saved.setMaterial(box,.25f,.75f);
- CHECK(saved.saveScene("/tmp/tinyphysics_scene_test.json"));
+ CHECK(saved.saveScene(scenePath.string().c_str()));
  tp::World loaded({{0,-9.81},6});
- CHECK(loaded.loadScene("/tmp/tinyphysics_scene_test.json"));
+ CHECK(loaded.loadScene(scenePath.string().c_str()));
  CHECK(loaded.bodyCount()==2);
  CHECK(loaded.gravity().x==1&&loaded.gravity().y==-12);
  CHECK(near(loaded.fixedTimestep(),1.f/90.f));
@@ -336,7 +339,7 @@ void serialization_round_trip(){
  CHECK(a->collisionGroup==3&&a->collisionMask==5);
  CHECK(near(b->position.x,-4)&&near(b->position.y,5));
  CHECK(near(b->restitution,.25f)&&near(b->friction,.75f));
- CHECK(!loaded.loadScene("/tmp/does_not_exist_tinyphysics.json"));
+ CHECK(!loaded.loadScene(missingPath.string().c_str()));
 }
 void continuous_circle_sweep(){
  tp::World w({{0,0},8});
