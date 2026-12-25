@@ -17,7 +17,8 @@ Manifold collision(const Body&a,const Body&b){
   Vec2 d=b.position-a.position;
   float ox=a.halfSize.x+b.halfSize.x-std::abs(d.x),oy=a.halfSize.y+b.halfSize.y-std::abs(d.y);
   if(ox<=0||oy<=0)return{};
-  return{std::abs(d.x)<std::abs(d.y)?Vec2{d.x<0?-1.f:1.f,0}:Vec2{0,d.y<0?-1.f:1.f},std::min(ox,oy),true};
+  // Resolve along the axis with the smaller penetration depth.
+  return{ox<oy?Vec2{d.x<0?-1.f:1.f,0}:Vec2{0,d.y<0?-1.f:1.f},std::min(ox,oy),true};
  }
  const bool swapped=a.shape==Shape::Box;
  const Body&circle=swapped?b:a;
