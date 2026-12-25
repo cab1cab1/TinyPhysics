@@ -60,6 +60,35 @@ void invalid_time_steps_are_ignored(){
  w.step(0);w.step(-1);w.step(std::numeric_limits<float>::quiet_NaN());
  auto*b=w.getBody(id);CHECK(near(b->position.x,2));CHECK(near(b->position.y,3));CHECK(near(b->velocity.y,0));
 }
+void long_duration_resting_contact(){
+ tp::World w({{0,-9.81f},12});
+ auto floor=w.createBox({0,-1},{10,1},1,true);
+ auto ball=w.createCircle({0,.5f},.5f);
+ for(int i=0;i<1200;++i)w.step(1.f/120.f);
+ const auto*b=w.getBody(ball);
+ CHECK(b);CHECK(std::isfinite(b->position.y));CHECK(std::isfinite(b->velocity.y));
+ CHECK(b->position.y>.42f);CHECK(b->position.y<.62f);
+ CHECK(std::abs(b->velocity.y)<.5f);
+ CHECK(w.getBody(floor)->position.y==-1);
+}
+void three_box_stack_remains_bounded(){
+ tp::World w({{0,-9.81f},16});
+ w.createBox({0,-.5f},{5,.5f},1,true);
+ auto bottom=w.createBox({0,.5f},{.5f,.5f});
+ auto middle=w.createBox({0,1.5f},{.5f,.5f});
+ auto top=w.createBox({0,2.5f},{.5f,.5f});
+ for(int i=0;i<1800;++i)w.step(1.f/120.f);
+ const auto*a=w.getBody(bottom);const auto*b=w.getBody(middle);const auto*c=w.getBody(top);
+ CHECK(a&&b&&c);
+ CHECK(std::isfinite(a->position.y)&&std::isfinite(b->position.y)&&std::isfinite(c->position.y));
+ CHECK(a->position.y>.35f);
+ CHECK(b->position.y>a->position.y+.65f);
+ CHECK(c->position.y>b->position.y+.65f);
+ CHECK(c->position.y<4.5f);
+ CHECK(std::abs(a->velocity.y)<1.5f);
+ CHECK(std::abs(b->velocity.y)<1.5f);
+ CHECK(std::abs(c->velocity.y)<1.5f);
+}
 void body_lifecycle(){
  tp::World w;auto a=w.createCircle({0,0},.5f);auto b=w.createBox({1,0},{.5f,.5f});
  CHECK(a!=b);CHECK(w.bodyCount()==2);CHECK(!w.destroyBody(999999));CHECK(w.destroyBody(a));
@@ -68,7 +97,7 @@ void body_lifecycle(){
 }
 int main(){
  gravity_and_integration();force_and_impulse();static_bodies_do_not_move();circle_circle_elastic_collision();
- box_box_collision();circle_box_collision_and_inside_case();invalid_time_steps_are_ignored();body_lifecycle();
+ box_box_collision();circle_box_collision_and_inside_case();invalid_time_steps_are_ignored();long_duration_resting_contact();three_box_stack_remains_bounded();body_lifecycle();
  if(failures){std::cerr<<failures<<" of "<<checks<<" checks failed.\n";return EXIT_FAILURE;}
  std::cout<<"All "<<checks<<" physics checks passed.\n";return EXIT_SUCCESS;
 }
