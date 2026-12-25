@@ -1,0 +1,45 @@
+#pragma once
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+#if defined(_WIN32) && defined(TINYPHYSICS_BUILDING)
+  #define TP_API __declspec(dllexport)
+#elif defined(_WIN32)
+  #define TP_API __declspec(dllimport)
+#else
+  #define TP_API __attribute__((visibility("default")))
+#endif
+namespace tp {
+struct Vec2 {
+ float x{0},y{0};
+ constexpr Vec2()=default;
+ constexpr Vec2(float a,float b):x(a),y(b){}
+ constexpr Vec2 operator+(Vec2 b)const{return{x+b.x,y+b.y};}
+ constexpr Vec2 operator-(Vec2 b)const{return{x-b.x,y-b.y};}
+ constexpr Vec2 operator*(float s)const{return{x*s,y*s};}
+ Vec2& operator+=(Vec2 b){x+=b.x;y+=b.y;return *this;}
+};
+enum class Shape:std::uint32_t{Circle=0,Box=1};
+struct Body {
+ std::uint32_t id{}; Shape shape{Shape::Circle};
+ Vec2 position{},velocity{},force{},halfSize{0.5f,0.5f};
+ float radius{0.5f},mass{1},invMass{1},restitution{0.15f},friction{0.5f};
+ bool isStatic{false};
+};
+struct WorldConfig{Vec2 gravity{0,-9.81f};int solverIterations{6};};
+class TP_API World {
+public:
+ explicit World(WorldConfig config={});
+ std::uint32_t createCircle(Vec2 position,float radius,float mass=1,bool isStatic=false);
+ std::uint32_t createBox(Vec2 position,Vec2 halfSize,float mass=1,bool isStatic=false);
+ bool destroyBody(std::uint32_t id);
+ Body* getBody(std::uint32_t id); const Body* getBody(std::uint32_t id)const;
+ void applyForce(std::uint32_t id,Vec2 force); void applyImpulse(std::uint32_t id,Vec2 impulse);
+ void setGravity(Vec2 gravity){config_.gravity=gravity;} Vec2 gravity()const{return config_.gravity;}
+ void step(float dt); void clear();
+ std::size_t bodyCount()const{return bodies_.size();}
+ const std::vector<Body>& bodies()const{return bodies_;}
+private:
+ WorldConfig config_;std::vector<Body>bodies_;std::uint32_t nextId_{1};
+};
+}
